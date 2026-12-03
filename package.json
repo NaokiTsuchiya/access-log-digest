@@ -1,0 +1,27 @@
+{
+  "name": "access-log-digest",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Weekly digest of access logs in CloudWatch Logs, posted as a GitHub issue, without exposing raw IP addresses",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check --error-on-warnings .",
+    "fix": "biome check --write .",
+    "test": "node --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-exclude='**/*.test.ts' --test-coverage-exclude='src/testing/**' --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 'src/**/*.test.ts'",
+    "build": "esbuild src/handler.ts --bundle --platform=node --target=node24 --format=esm --external:@aws-sdk/* --legal-comments=none --outfile=dist/index.mjs"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-cloudwatch": "3.1179.0",
+    "@aws-sdk/client-cloudwatch-logs": "3.1179.0",
+    "@aws-sdk/client-ssm": "3.1179.0",
+    "@biomejs/biome": "2.6.9",
+    "@types/node": "24.19.3",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2"
+  }
+}
