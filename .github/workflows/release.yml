@@ -1,8 +1,12 @@
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, such as v0.1.0"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -11,6 +15,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    if: github.ref == 'refs/heads/main'
     permissions:
       contents: write # gh release create
     steps:
@@ -18,10 +23,14 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - run: '[[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+        env:
+          VERSION: ${{ inputs.version }}
       - run: npm ci
       - run: npm test
       - run: npm run build
       - run: cd dist && sha256sum index.mjs > index.mjs.sha256
-      - run: gh release create "$GITHUB_REF_NAME" dist/index.mjs dist/index.mjs.sha256 --verify-tag --generate-notes
+      - run: gh release create "$VERSION" dist/index.mjs dist/index.mjs.sha256 --target "$GITHUB_SHA" --title "$VERSION" --generate-notes
         env:
+          VERSION: ${{ inputs.version }}
           GH_TOKEN: ${{ github.token }}
