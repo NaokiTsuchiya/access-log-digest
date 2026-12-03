@@ -1,0 +1,123 @@
+# access-log-digest
+
+An AWS Lambda function that reads a week of access logs from CloudWatch Logs and posts a summary as a GitHub issue. It is meant to run on a schedule (for example, an EventBridge rule once a week) so that a person, or an AI assistant that reads the issue, can spot scans and unusual traffic without reading raw logs.
+
+Raw IP addresses never leave AWS. Every Logs Insights query either groups requests by network (IPv4 /24, IPv6 /48) or only counts distinct addresses, so the function itself never receives an address. Networks are labelled with their AS and country from a downloaded IP-to-ASN table, not by sending addresses to a lookup service.
+
+This repository holds only the code. Which log groups to read, where to post, and the token all come from the deployment, so nothing environment specific lives here.
+
+## What the issue contains
+
+- Requests, distinct addresses and denied requests (`"denied": true`) per day, in the configured time zone. Days without any record are called out, since they can mean either no traffic or that logging was turned off.
+- Top networks with request and address counts, AS and country.
+- Scan-like paths (matched by `SCAN_PATTERN`), top paths, user agents, referers and methods.
+- Optionally, AWS WAF blocked requests per day and per rule, and the state changes of chosen CloudWatch alarms.
+- A Logs Insights query to look up the addresses behind a network when you need to block one.
+
+Visitor-controlled text (paths, user agents, referers) is written inside code spans so that it cannot add links, mentions or formatting to the issue.
+
+## Log format
+
+Each log event must contain one JSON object with these keys. Text before the object (such as the request ID CloudFront Functions prepends) is ignored, and events without `"ip"` are skipped.
+
+| key | required | meaning |
+| --- | --- | --- |
+| `ip` | yes | client address |
+| `method` | yes | HTTP method |
+| `uri` | yes | path, without the query string |
+| `ua` | no | `User-Agent` |
+| `referer` | no | `Referer` |
+| `denied` | no | `true` when the request was refused (for example, failed basic authentication) |
+
+A CloudFront Functions viewer request handler can write it with `console.log(JSON.stringify({ ip: event.viewer.ip, method: request.method, uri: request.uri, ua, referer, denied }))`.
+
+## Configuration
+
+All settings are environment variables.
+
+| variable | required | default | meaning |
+| --- | --- | --- | --- |
+| `LOG_GROUP_NAMES` | yes | | comma-separated log groups to query |
+| `GITHUB_REPOSITORY` | yes | | `owner/name` of the repository to open the issue in |
+| `GITHUB_TOKEN_PARAMETER` | yes | | name of an SSM SecureString parameter holding a GitHub token that can create issues there |
+| `GITHUB_LABELS` | no | | comma-separated labels for the issue (they must exist) |
+| `DIGEST_TITLE` | no | `Access log digest` | issue title prefix |
+| `PERIOD_DAYS` | no | `7` | number of complete days before today to cover |
+| `TIME_ZONE` | no | `UTC` | IANA time zone for day boundaries |
+| `TOP_N` | no | `15` | rows per ranking |
+| `SCAN_PATTERN` | no | see `src/config.ts` | Logs Insights regular expression for scan-like paths |
+| `WAF_WEB_ACL_NAME` | no | | web ACL whose `BlockedRequests` metrics to include |
+| `WAF_REGION` | no | | the metrics' `Region` dimension; leave empty for CloudFront web ACLs |
+| `ALARM_NAMES` | no | | comma-separated CloudWatch alarms whose state changes to list |
+| `ASN_DATABASE_URL` | no | `https://iptoasn.com/data/ip2asn-combined.tsv.gz` | IP-to-ASN table in the iptoasn.com TSV format (gzip or plain). Check the terms of the source you use |
+
+The function calls CloudWatch Logs, CloudWatch and SSM in its own region, so deploy it in the region of the log groups (CloudFront Functions log to `us-east-1`, which is also where CloudFront WAF metrics live).
+
+The country column is the country the AS is registered in, not where the visitor is.
+
+## Deploying
+
+Each release attaches a single bundled file, `index.mjs`, and its SHA-256. The AWS SDK is not bundled; the Lambda Node.js runtime provides it.
+
+- Runtime: `nodejs24.x`, handler `index.handler`
+- Memory: 1024 MB (the IP-to-ASN table is parsed in memory), timeout: 5 minutes
+- Outbound internet access to the `ASN_DATABASE_URL` host and `api.github.com`
+
+Permissions the function needs:
+
+| action | resource |
+| --- | --- |
+| `logs:StartQuery` | the log groups |
+| `logs:GetQueryResults` | `*` |
+| `cloudwatch:ListMetrics`, `cloudwatch:GetMetricData` | `*` (only with `WAF_WEB_ACL_NAME`) |
+| `cloudwatch:DescribeAlarmHistory` | the alarms (only with `ALARM_NAMES`) |
+| `ssm:GetParameter` | the token parameter |
+
+A Terraform sketch that pins a release and checks its hash:
+
+```hcl
+locals {
+  digest_version = "v0.1.0"
+  digest_sha256  = "<sha256 from index.mjs.sha256>"
+}
+
+data "http" "digest" {
+  url = "https://github.com/NaokiTsuchiya/access-log-digest/releases/download/${local.digest_version}/index.mjs"
+
+  lifecycle {
+    postcondition {
+      condition     = sha256(self.response_body) == local.digest_sha256
+      error_message = "index.mjs does not match the pinned hash"
+    }
+  }
+}
+
+data "archive_file" "digest" {
+  type             = "zip"
+  output_path      = "${path.module}/digest.zip"
+  output_file_mode = "0644"
+
+  source {
+    content  = data.http.digest.response_body
+    filename = "index.mjs"
+  }
+}
+```
+
+Then create the function from `data.archive_file.digest`, an EventBridge schedule that invokes it, and the token parameter.
+
+## Development
+
+```sh
+npm ci
+npm run typecheck
+npm run lint
+npm test        # node:test with 100% coverage
+npm run build   # dist/index.mjs
+```
+
+Push a `v*` tag to publish a release.
+
+## License
+
+MIT

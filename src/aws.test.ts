@@ -1,0 +1,165 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { alarmHistory, runInsightsQuery, secureParameter, sleep, wafBlockedRequests } from "./aws.ts";
+import { fakeSender } from "./testing/fake-sender.ts";
+
+const start = new Date("2026-11-30T00:00:00Z");
+const end = new Date("2026-12-07T00:00:00Z");
+const options = { wait: async () => {}, pollMilliseconds: 1, maxPolls: 3 };
+
+describe("runInsightsQuery", () => {
+  it("polls until the query completes", async () => {
+    const logs = fakeSender({
+      StartQueryCommand: [{ queryId: "q1" }],
+      GetQueryResultsCommand: [
+        { status: "Scheduled" },
+        { status: "Running" },
+        {
+          status: "Complete",
+          results: [
+            [
+              { field: "uri", value: "/" },
+              { field: "requests", value: "3" },
+            ],
+            [{}],
+          ],
+        },
+      ],
+    });
+    const rows = await runInsightsQuery(logs, ["/g"], "q", start, end, options);
+    assert.deepEqual(rows, [{ uri: "/", requests: "3" }, { "": "" }]);
+    assert.deepEqual(logs.sent[0]?.input, {
+      logGroupNames: ["/g"],
+      queryString: "q",
+      startTime: start.getTime() / 1000,
+      endTime: end.getTime() / 1000 - 1,
+    });
+    assert.deepEqual(logs.sent[1]?.input, { queryId: "q1" });
+  });
+
+  it("treats an empty result as no rows", async () => {
+    const logs = fakeSender({
+      StartQueryCommand: [{ queryId: "q" }],
+      GetQueryResultsCommand: [{ status: "Complete" }],
+    });
+    assert.deepEqual(await runInsightsQuery(logs, ["/g"], "q", start, end, options), []);
+  });
+
+  it("fails on a failed query or a timeout", async () => {
+    const failed = fakeSender({
+      StartQueryCommand: [{ queryId: "q" }],
+      GetQueryResultsCommand: [{ status: "Failed" }],
+    });
+    await assert.rejects(runInsightsQuery(failed, ["/g"], "q", start, end, options), /status Failed/);
+    const slow = fakeSender({
+      StartQueryCommand: [{ queryId: "q" }],
+      GetQueryResultsCommand: () => ({ status: "Running" }),
+    });
+    await assert.rejects(runInsightsQuery(slow, ["/g"], "q", start, end, options), /did not finish/);
+  });
+});
+
+describe("wafBlockedRequests", () => {
+  const metric = (rule: string | undefined, region?: string) => ({
+    Namespace: "AWS/WAFV2",
+    MetricName: "BlockedRequests",
+    Dimensions: [
+      { Name: "WebACL", Value: "acl" },
+      ...(rule ? [{ Name: "Rule", Value: rule }] : []),
+      ...(region ? [{ Name: "Region", Value: region }] : []),
+    ],
+  });
+
+  it("collects hourly sums per rule", async () => {
+    const t1 = new Date("2026-12-01T00:00:00Z");
+    const cloudwatch = fakeSender({
+      ListMetricsCommand: [
+        { Metrics: [metric("ALL"), metric("rate-limit")], NextToken: "n" },
+        { Metrics: [metric("ALL", "us-west-2"), metric(undefined), { Dimensions: undefined }] },
+      ],
+      GetMetricDataCommand: [
+        { MetricDataResults: [{ Id: "m0", Timestamps: [t1], Values: [4] }], NextToken: "n" },
+        {
+          MetricDataResults: [
+            { Id: "m1", Timestamps: [t1, t1], Values: [2] },
+            { Id: "zz", Timestamps: [t1], Values: [1] },
+            {},
+          ],
+        },
+      ],
+    });
+    const series = await wafBlockedRequests(cloudwatch, { name: "acl" }, start, end);
+    assert.deepEqual(series, [
+      { rule: "ALL", points: [{ timestamp: t1, value: 4 }] },
+      {
+        rule: "rate-limit",
+        points: [
+          { timestamp: t1, value: 2 },
+          { timestamp: t1, value: 0 },
+        ],
+      },
+    ]);
+    assert.equal(cloudwatch.sent.filter((item) => item.name === "GetMetricDataCommand").length, 2);
+  });
+
+  it("keeps only the configured region and handles empty pages", async () => {
+    const cloudwatch = fakeSender({
+      ListMetricsCommand: [{ Metrics: [metric("ALL", "eu-west-1")] }],
+      GetMetricDataCommand: [{}],
+    });
+    assert.deepEqual(await wafBlockedRequests(cloudwatch, { name: "acl", region: "eu-west-1" }, start, end), [
+      { rule: "ALL", points: [] },
+    ]);
+    const empty = fakeSender({ ListMetricsCommand: [{}], GetMetricDataCommand: [{}] });
+    assert.deepEqual(await wafBlockedRequests(empty, { name: "acl" }, start, end), []);
+  });
+
+  it("splits more than 500 metrics into several requests", async () => {
+    const many = Array.from({ length: 501 }, (_, index) => metric(`r${index}`));
+    const cloudwatch = fakeSender({ ListMetricsCommand: [{ Metrics: many }], GetMetricDataCommand: () => ({}) });
+    const series = await wafBlockedRequests(cloudwatch, { name: "acl" }, start, end);
+    assert.equal(series.length, 501);
+    const calls = cloudwatch.sent.filter((item) => item.name === "GetMetricDataCommand");
+    assert.deepEqual(
+      calls.map((call) => (call.input["MetricDataQueries"] as unknown[]).length),
+      [500, 1],
+    );
+  });
+});
+
+describe("alarmHistory", () => {
+  it("lists state changes in time order", async () => {
+    const cloudwatch = fakeSender({
+      DescribeAlarmHistoryCommand: [
+        {
+          AlarmHistoryItems: [{ Timestamp: new Date("2026-12-02T00:00:00Z"), HistorySummary: "OK to ALARM" }],
+          NextToken: "n",
+        },
+        { AlarmHistoryItems: [{}] },
+        {},
+      ],
+    });
+    const events = await alarmHistory(cloudwatch, ["a", "b"], start, end);
+    assert.deepEqual(events, [
+      { alarm: "a", timestamp: start, summary: "" },
+      { alarm: "a", timestamp: new Date("2026-12-02T00:00:00Z"), summary: "OK to ALARM" },
+    ]);
+  });
+});
+
+describe("secureParameter", () => {
+  it("reads a decrypted value", async () => {
+    const ssm = fakeSender({ GetParameterCommand: [{ Parameter: { Value: "token" } }, {}] });
+    assert.equal(await secureParameter(ssm, "/t"), "token");
+    assert.deepEqual(ssm.sent[0]?.input, { Name: "/t", WithDecryption: true });
+    await assert.rejects(secureParameter(ssm, "/t"), /is empty/);
+  });
+});
+
+describe("sleep", () => {
+  it("resolves after the delay", async () => {
+    const before = Date.now();
+    await sleep(5);
+    assert.ok(Date.now() - before >= 4);
+  });
+});
