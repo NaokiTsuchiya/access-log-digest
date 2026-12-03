@@ -1,22 +1,9 @@
-export interface Config {
-  title: string;
-  logGroupNames: string[];
-  repository: string;
-  tokenParameter: string;
-  labels: string[];
-  days: number;
-  timeZone: string;
-  top: number;
-  scanPattern: string;
-  asnDatabaseUrl: string;
-  webAcl?: { name: string; region?: string };
-  alarmNames: string[];
-}
-
-export const DEFAULT_SCAN_PATTERN =
+const DEFAULT_SCAN_PATTERN =
   "(?i)(\\.php|\\.env|\\.git|\\.aws|\\.ssh|\\.sql|\\.bak|\\.ini|wp-|wordpress|phpmyadmin|cgi-bin|xmlrpc|/admin|/actuator|/vendor/|/boaform|/hnap1|/owa/|/console|/shell|/etc/passwd|\\.\\./)";
 
-export const DEFAULT_ASN_DATABASE_URL = "https://iptoasn.com/data/ip2asn-combined.tsv.gz";
+const DEFAULT_ASN_DATABASE_URL = "https://iptoasn.com/data/ip2asn-combined.tsv.gz";
+
+const REPOSITORY = /^[\w.-]+\/[\w.-]+$/u;
 
 type Env = Record<string, string | undefined>;
 
@@ -50,20 +37,19 @@ function positiveInteger(env: Env, name: string, fallback: number): number {
 function timeZone(env: Env): string {
   const value = env["TIME_ZONE"]?.trim() || "UTC";
   try {
-    new Intl.DateTimeFormat("en-US", { timeZone: value });
-  } catch {
-    throw new Error(`TIME_ZONE is not a valid time zone: ${value}`);
+    return new Intl.DateTimeFormat("en-US", { timeZone: value }).resolvedOptions().timeZone;
+  } catch (error) {
+    throw new Error(`TIME_ZONE is not a valid time zone: ${value}`, { cause: error });
   }
-  return value;
 }
 
-export function loadConfig(env: Env): Config {
+function loadConfig(env: Env): Config {
   const logGroupNames = list(env["LOG_GROUP_NAMES"]);
   if (logGroupNames.length === 0) {
     throw new Error("LOG_GROUP_NAMES is required");
   }
   const repository = required(env, "GITHUB_REPOSITORY");
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) {
+  if (!REPOSITORY.test(repository)) {
     throw new Error("GITHUB_REPOSITORY must be owner/name");
   }
   const webAclName = env["WAF_WEB_ACL_NAME"]?.trim();
@@ -86,3 +72,20 @@ export function loadConfig(env: Env): Config {
   }
   return config;
 }
+
+export interface Config {
+  title: string;
+  logGroupNames: string[];
+  repository: string;
+  tokenParameter: string;
+  labels: string[];
+  days: number;
+  timeZone: string;
+  top: number;
+  scanPattern: string;
+  asnDatabaseUrl: string;
+  webAcl?: { name: string; region?: string };
+  alarmNames: string[];
+}
+
+export { DEFAULT_ASN_DATABASE_URL, DEFAULT_SCAN_PATTERN, loadConfig };

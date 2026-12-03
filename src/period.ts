@@ -1,13 +1,8 @@
-export interface Period {
-  start: Date;
-  end: Date;
-  days: string[];
-}
-
 const HOUR = 3_600_000;
+
 const DAY = 24 * HOUR;
 
-export function localDate(date: Date, timeZone: string): string {
+function localDate(date: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 }
 
@@ -37,7 +32,7 @@ function offset(date: Date, timeZone: string): number {
   return asUtc - (date.getTime() - date.getMilliseconds());
 }
 
-export function startOfDay(day: string, timeZone: string): Date {
+function startOfDay(day: string, timeZone: string): Date {
   const [year, month, date] = day.split("-").map(Number) as [number, number, number];
   const guess = Date.UTC(year, month - 1, date);
   const first = guess - offset(new Date(guess), timeZone);
@@ -50,10 +45,10 @@ function nextDay(day: string): string {
 }
 
 // The last `days` complete calendar days in `timeZone` before `now`.
-export function previousDays(now: Date, days: number, timeZone: string): Period {
+function previousDays(now: Date, days: number, timeZone: string): Period {
   const today = localDate(now, timeZone);
   let first = today;
-  for (let index = 0; index < days; index++) {
+  for (let index = 0; index < days; index += 1) {
     first = localDate(new Date(startOfDay(first, timeZone).getTime() - HOUR), timeZone);
   }
   const list: string[] = [];
@@ -62,3 +57,11 @@ export function previousDays(now: Date, days: number, timeZone: string): Period 
   }
   return { start: startOfDay(first, timeZone), end: startOfDay(today, timeZone), days: list };
 }
+
+export interface Period {
+  start: Date;
+  end: Date;
+  days: string[];
+}
+
+export { localDate, previousDays, startOfDay };

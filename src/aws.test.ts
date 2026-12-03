@@ -1,11 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import type { DescribeAlarmHistoryCommandInput } from "@aws-sdk/client-cloudwatch";
 import { alarmHistory, runInsightsQuery, secureParameter, sleep, wafBlockedRequests } from "./aws.ts";
 import { fakeSender } from "./testing/fake-sender.ts";
 
+const STATUS_FAILED = /status Failed/u;
+const DID_NOT_FINISH = /did not finish/u;
+const EMPTY = /is empty/u;
+
 const start = new Date("2026-11-30T00:00:00Z");
 const end = new Date("2026-12-07T00:00:00Z");
-const options = { wait: async () => {}, pollMilliseconds: 1, maxPolls: 3 };
+const query = { logGroupNames: ["/g"], queryString: "q", start, end };
+const options = { wait: () => Promise.resolve(), pollMilliseconds: 1, maxPolls: 3 };
 
 describe("runInsightsQuery", () => {
   it("polls until the query completes", async () => {
@@ -26,7 +32,7 @@ describe("runInsightsQuery", () => {
         },
       ],
     });
-    const rows = await runInsightsQuery(logs, ["/g"], "q", start, end, options);
+    const rows = await runInsightsQuery(logs, query, options);
     assert.deepEqual(rows, [{ uri: "/", requests: "3" }, { "": "" }]);
     assert.deepEqual(logs.sent[0]?.input, {
       logGroupNames: ["/g"],
@@ -42,7 +48,7 @@ describe("runInsightsQuery", () => {
       StartQueryCommand: [{ queryId: "q" }],
       GetQueryResultsCommand: [{ status: "Complete" }],
     });
-    assert.deepEqual(await runInsightsQuery(logs, ["/g"], "q", start, end, options), []);
+    assert.deepEqual(await runInsightsQuery(logs, query, options), []);
   });
 
   it("fails on a failed query or a timeout", async () => {
@@ -50,12 +56,12 @@ describe("runInsightsQuery", () => {
       StartQueryCommand: [{ queryId: "q" }],
       GetQueryResultsCommand: [{ status: "Failed" }],
     });
-    await assert.rejects(runInsightsQuery(failed, ["/g"], "q", start, end, options), /status Failed/);
+    await assert.rejects(runInsightsQuery(failed, query, options), STATUS_FAILED);
     const slow = fakeSender({
       StartQueryCommand: [{ queryId: "q" }],
       GetQueryResultsCommand: () => ({ status: "Running" }),
     });
-    await assert.rejects(runInsightsQuery(slow, ["/g"], "q", start, end, options), /did not finish/);
+    await assert.rejects(runInsightsQuery(slow, query, options), DID_NOT_FINISH);
   });
 });
 
@@ -129,15 +135,17 @@ describe("wafBlockedRequests", () => {
 
 describe("alarmHistory", () => {
   it("lists state changes in time order", async () => {
+    const pages: Record<string, unknown> = {
+      "a:": {
+        AlarmHistoryItems: [{ Timestamp: new Date("2026-12-02T00:00:00Z"), HistorySummary: "OK to ALARM" }],
+        NextToken: "n",
+      },
+      "a:n": { AlarmHistoryItems: [{}] },
+      "b:": {},
+    };
     const cloudwatch = fakeSender({
-      DescribeAlarmHistoryCommand: [
-        {
-          AlarmHistoryItems: [{ Timestamp: new Date("2026-12-02T00:00:00Z"), HistorySummary: "OK to ALARM" }],
-          NextToken: "n",
-        },
-        { AlarmHistoryItems: [{}] },
-        {},
-      ],
+      DescribeAlarmHistoryCommand: (input: DescribeAlarmHistoryCommandInput) =>
+        pages[`${input.AlarmName ?? ""}:${input.NextToken ?? ""}`],
     });
     const events = await alarmHistory(cloudwatch, ["a", "b"], start, end);
     assert.deepEqual(events, [
@@ -152,7 +160,7 @@ describe("secureParameter", () => {
     const ssm = fakeSender({ GetParameterCommand: [{ Parameter: { Value: "token" } }, {}] });
     assert.equal(await secureParameter(ssm, "/t"), "token");
     assert.deepEqual(ssm.sent[0]?.input, { Name: "/t", WithDecryption: true });
-    await assert.rejects(secureParameter(ssm, "/t"), /is empty/);
+    await assert.rejects(secureParameter(ssm, "/t"), EMPTY);
   });
 });
 

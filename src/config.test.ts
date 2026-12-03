@@ -2,6 +2,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { DEFAULT_ASN_DATABASE_URL, DEFAULT_SCAN_PATTERN, loadConfig } from "./config.ts";
 
+const LOG_GROUP_NAMES = /LOG_GROUP_NAMES is required/u;
+const GITHUB_TOKEN_PARAMETER = /GITHUB_TOKEN_PARAMETER is required/u;
+const OWNER_NAME = /owner\/name/u;
+const PERIOD_DAYS_MUST = /PERIOD_DAYS must be a positive integer/u;
+const TOP_MUST_POSITIVE = /TOP_N must be a positive integer/u;
+const NOT_VALID_TIME = /not a valid time zone/u;
+
 const minimal = {
   LOG_GROUP_NAMES: "/aws/example",
   GITHUB_REPOSITORY: "owner/repo",
@@ -54,11 +61,11 @@ describe("loadConfig", () => {
   });
 
   it("rejects missing or invalid values", () => {
-    assert.throws(() => loadConfig({ ...minimal, LOG_GROUP_NAMES: " , " }), /LOG_GROUP_NAMES is required/);
-    assert.throws(() => loadConfig({ ...minimal, GITHUB_TOKEN_PARAMETER: " " }), /GITHUB_TOKEN_PARAMETER is required/);
-    assert.throws(() => loadConfig({ ...minimal, GITHUB_REPOSITORY: "repo" }), /owner\/name/);
-    assert.throws(() => loadConfig({ ...minimal, PERIOD_DAYS: "0" }), /PERIOD_DAYS must be a positive integer/);
-    assert.throws(() => loadConfig({ ...minimal, TOP_N: "1.5" }), /TOP_N must be a positive integer/);
-    assert.throws(() => loadConfig({ ...minimal, TIME_ZONE: "Mars/Base" }), /not a valid time zone/);
+    assert.throws(() => loadConfig({ ...minimal, LOG_GROUP_NAMES: " , " }), LOG_GROUP_NAMES);
+    assert.throws(() => loadConfig({ ...minimal, GITHUB_TOKEN_PARAMETER: " " }), GITHUB_TOKEN_PARAMETER);
+    assert.throws(() => loadConfig({ ...minimal, GITHUB_REPOSITORY: "repo" }), OWNER_NAME);
+    assert.throws(() => loadConfig({ ...minimal, PERIOD_DAYS: "0" }), PERIOD_DAYS_MUST);
+    assert.throws(() => loadConfig({ ...minimal, TOP_N: "1.5" }), TOP_MUST_POSITIVE);
+    assert.throws(() => loadConfig({ ...minimal, TIME_ZONE: "Mars/Base" }), NOT_VALID_TIME);
   });
 });

@@ -3,6 +3,11 @@ import { describe, it } from "node:test";
 import { gzipSync } from "node:zlib";
 import { createIssue, downloadText, ISSUE_BODY_LIMIT } from "./http.ts";
 
+const RETURNED_503 = /returned 503/u;
+const RETURNED_403 = /returned 403: nope/u;
+
+const TRUNCATED = /_\(truncated\)_$/u;
+
 describe("downloadText", () => {
   it("reads plain and gzipped bodies", async () => {
     assert.equal(await downloadText(async () => new Response("plain"), "https://example.com/a"), "plain");
@@ -12,7 +17,7 @@ describe("downloadText", () => {
   it("fails on an error status", async () => {
     await assert.rejects(
       downloadText(async () => new Response("", { status: 503 }), "https://example.com/c"),
-      /returned 503/,
+      RETURNED_503,
     );
   });
 });
@@ -21,9 +26,10 @@ describe("createIssue", () => {
   it("posts the issue and returns its URL", async () => {
     let request: { url: string; init: RequestInit | undefined } | undefined;
     const url = await createIssue(
-      async (input, init) => {
+      (input, init) => {
         request = { url: input, init };
-        return Response.json({ html_url: "https://github.com/o/r/issues/1" }, { status: 201 });
+        // biome-ignore lint/style/useNamingConvention: GitHub API response key
+        return Promise.resolve(Response.json({ html_url: "https://github.com/o/r/issues/1" }, { status: 201 }));
       },
       "secret",
       "o/r",
@@ -35,15 +41,16 @@ describe("createIssue", () => {
     const sent = JSON.parse(String(request?.init?.body)) as { title: string; body: string; labels: string[] };
     assert.equal(sent.title, "t");
     assert.deepEqual(sent.labels, ["l"]);
-    assert.match(sent.body, /_\(truncated\)_$/);
+    assert.match(sent.body, TRUNCATED);
   });
 
   it("keeps short bodies and reports failures", async () => {
     let body = "";
     await createIssue(
-      async (_input, init) => {
+      (_input, init) => {
         body = String(init?.body);
-        return Response.json({ html_url: "u" });
+        // biome-ignore lint/style/useNamingConvention: GitHub API response key
+        return Promise.resolve(Response.json({ html_url: "u" }));
       },
       "t",
       "o/r",
@@ -52,7 +59,7 @@ describe("createIssue", () => {
     assert.equal(JSON.parse(body).body, "short");
     await assert.rejects(
       createIssue(async () => new Response("nope", { status: 403 }), "t", "o/r", { title: "t", body: "", labels: [] }),
-      /returned 403: nope/,
+      RETURNED_403,
     );
   });
 });

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import process from "node:process";
 import { describe, it, mock } from "node:test";
 import { createHandler, handler } from "./handler.ts";
 import { fakeSender } from "./testing/fake-sender.ts";
@@ -31,21 +32,24 @@ function dependencies(extra: Record<string, string> = {}) {
       logs,
       cloudwatch,
       ssm,
-      fetch: async (url: string, init?: RequestInit) => {
+      fetch: (url: string, init?: RequestInit) => {
         requests.push({ url, init });
-        return url.endsWith("asn.tsv")
-          ? new Response("192.0.2.0\t192.0.2.255\t64500\tUS\tDOC")
-          : Response.json({ html_url: "https://github.com/o/r/issues/7" });
+        return Promise.resolve(
+          url.endsWith("asn.tsv")
+            ? new Response("192.0.2.0\t192.0.2.255\t64500\tUS\tDOC")
+            : // biome-ignore lint/style/useNamingConvention: GitHub API response key
+              Response.json({ html_url: "https://github.com/o/r/issues/7" }),
+        );
       },
       now: () => new Date("2026-12-03T00:00:00Z"),
-      wait: async () => {},
+      wait: () => Promise.resolve(),
     }),
   };
 }
 
 describe("handler", () => {
   it("builds the digest and opens an issue", async () => {
-    const log = mock.method(console, "log", () => {});
+    const log = mock.method(console, "log", () => undefined);
     const { deps, requests, cloudwatch } = dependencies({ WAF_WEB_ACL_NAME: "acl", ALARM_NAMES: "a" });
     assert.deepEqual(await createHandler(deps)(), { issue: "https://github.com/o/r/issues/7" });
     assert.deepEqual(
@@ -64,7 +68,7 @@ describe("handler", () => {
   });
 
   it("skips WAF metrics when no web ACL is set", async () => {
-    mock.method(console, "log", () => {});
+    mock.method(console, "log", () => undefined);
     const { deps, cloudwatch } = dependencies();
     await createHandler(deps)();
     assert.deepEqual(cloudwatch.sent, []);

@@ -18,7 +18,7 @@ describe("parseIpv6", () => {
     assert.equal(parseIpv6("2001:db8::1"), 0x20010db8000000000000000000000001n);
     assert.equal(parseIpv6("::"), 0n);
     assert.equal(parseIpv6("::1"), 1n);
-    assert.equal(parseIpv6("fe80::"), 0xfe80n << 112n);
+    assert.equal(parseIpv6("fe80::"), 0xfe80n * 2n ** 112n);
   });
   it("rejects malformed addresses", () => {
     assert.equal(parseIpv6("1::2::3"), undefined);
@@ -44,7 +44,7 @@ describe("networkFromPrefix", () => {
     });
     assert.deepEqual(networkFromPrefix("2001:DB8:1"), {
       cidr: "2001:db8:1::/48",
-      address: { family: 6, value: 0x20010db80001n << 80n },
+      address: { family: 6, value: 0x20010db80001n * 2n ** 80n },
     });
   });
   it("leaves anything else alone", () => {

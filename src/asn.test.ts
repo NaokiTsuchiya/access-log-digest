@@ -19,13 +19,13 @@ const lookup = (text: string) => database.lookup(parseAddress(text) as NonNullab
 
 describe("parseAsnDatabase", () => {
   it("finds the AS for an address", () => {
-    assert.deepEqual(lookup("192.0.2.10"), { asn: 64500, country: "US", description: "DOC-NET Documentation" });
+    assert.deepEqual(lookup("192.0.2.10"), { asn: 64_500, country: "US", description: "DOC-NET Documentation" });
     assert.deepEqual(lookup("198.51.100.0"), {
-      asn: 64501,
+      asn: 64_501,
       country: "JP",
       description: "EXAMPLE-NET Example Networks",
     });
-    assert.deepEqual(lookup("2001:db8:1::"), { asn: 64502, country: "DE", description: "V6-NET" });
+    assert.deepEqual(lookup("2001:db8:1::"), { asn: 64_502, country: "DE", description: "V6-NET" });
   });
   it("skips unrouted ranges and unknown addresses", () => {
     assert.equal(lookup("203.0.113.1"), undefined);
@@ -35,6 +35,6 @@ describe("parseAsnDatabase", () => {
   });
   it("handles rows without a country", () => {
     const sparse = parseAsnDatabase("192.0.2.0\t192.0.2.255\t64500\t\tX\n192.0.2.0\t192.0.2.255\tx\tUS\tX");
-    assert.deepEqual(sparse.lookup({ family: 4, value: 0xc0000201n }), { asn: 64500, country: "", description: "X" });
+    assert.deepEqual(sparse.lookup({ family: 4, value: 0xc0000201n }), { asn: 64_500, country: "", description: "X" });
   });
 });

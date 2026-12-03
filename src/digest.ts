@@ -1,17 +1,16 @@
 import type { AsnDatabase } from "./asn.ts";
-import type { AlarmEvent, Row, RuleSeries } from "./aws.ts";
-import type { Config } from "./config.ts";
-import { networkFromPrefix } from "./ip.ts";
-import { localDate, type Period, previousDays } from "./period.ts";
-import { buildQueries, type Queries } from "./queries.ts";
-import type { DaySummary, Report, SourceSummary } from "./report.ts";
 
-export interface Sources {
-  query(queryString: string, period: Period): Promise<Row[]>;
-  blocked(period: Period): Promise<RuleSeries[] | undefined>;
-  alarms(period: Period): Promise<AlarmEvent[]>;
-  asn(): Promise<AsnDatabase>;
-}
+import type { AlarmEvent, Row, RuleSeries } from "./aws.ts";
+
+import type { Config } from "./config.ts";
+
+import { networkFromPrefix } from "./ip.ts";
+
+import { localDate, type Period, previousDays } from "./period.ts";
+
+import { buildQueries, type Queries } from "./queries.ts";
+
+import type { DaySummary, Report, SourceSummary } from "./report.ts";
 
 function count(row: Row | undefined, key: string): number {
   const value = Number(row?.[key] ?? 0);
@@ -77,14 +76,14 @@ async function runAll(queries: Queries, period: Period, sources: Sources): Promi
   return Object.fromEntries(entries) as Record<keyof Queries, Row[]>;
 }
 
-export async function buildReport(config: Config, now: Date, sources: Sources): Promise<Report> {
+async function buildReport(config: Config, now: Date, sources: Sources): Promise<Report> {
   const period = previousDays(now, config.days, config.timeZone);
   const [results, blocked, alarms, asn] = await Promise.all([
     runAll(buildQueries(config.top, config.scanPattern), period, sources),
     sources.blocked(period),
     sources.alarms(period),
     sources.asn().then(
-      (database) => ({ database }),
+      (loaded) => ({ database: loaded }),
       (error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }),
     ),
   ]);
@@ -119,3 +118,12 @@ export async function buildReport(config: Config, now: Date, sources: Sources): 
   }
   return report;
 }
+
+export interface Sources {
+  query: (queryString: string, period: Period) => Promise<Row[]>;
+  blocked: (period: Period) => Promise<RuleSeries[] | undefined>;
+  alarms: (period: Period) => Promise<AlarmEvent[]>;
+  asn: () => Promise<AsnDatabase>;
+}
+
+export { buildReport };

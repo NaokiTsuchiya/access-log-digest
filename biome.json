@@ -10,10 +10,13 @@
   },
   "linter": {
     "rules": {
-      "preset": "recommended",
-      "complexity": {
-        "useLiteralKeys": "off"
-      }
+      "preset": "all",
+      "complexity": "error",
+      "correctness": "error",
+      "performance": "error",
+      "security": "error",
+      "style": "error",
+      "suspicious": "error"
     }
   },
   "assist": {
@@ -22,5 +25,59 @@
         "organizeImports": "on"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noNodejsModules": "off",
+            "useQwikValidLexicalScope": "off",
+            "noComponentHookFactories": "off"
+          },
+          "security": {
+            "noSecrets": "off"
+          },
+          "style": {
+            "noMagicNumbers": "off",
+            "noProcessEnv": "off",
+            "noTernary": "off",
+            "useConsistentTestIt": {
+              "level": "error",
+              "options": {
+                "function": "it",
+                "withinDescribe": "it"
+              }
+            },
+            "useNamingConvention": {
+              "level": "error",
+              "options": {
+                "strictCase": true,
+                "conventions": [
+                  {
+                    "selector": {
+                      "kind": "objectLiteralProperty"
+                    },
+                    "formats": ["camelCase", "PascalCase", "CONSTANT_CASE"]
+                  }
+                ]
+              }
+            }
+          },
+          "suspicious": {
+            "noConsole": {
+              "level": "error",
+              "options": {
+                "allow": ["log"]
+              }
+            }
+          },
+          "complexity": {
+            "useLiteralKeys": "off"
+          }
+        }
+      }
+    }
+  ]
 }

@@ -16,7 +16,7 @@ function query(...steps: string[]): string {
 }
 
 export function regexLiteral(pattern: string): string {
-  return `/${pattern.replace(/(?<!\\)\//g, "\\/")}/`;
+  return `/${pattern.replace(/(?<!\\)\//gu, "\\/")}/`;
 }
 
 export interface Queries {

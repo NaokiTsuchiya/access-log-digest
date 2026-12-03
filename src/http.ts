@@ -37,6 +37,7 @@ export async function createIssue(fetcher: Fetch, token: string, repository: str
   if (!response.ok) {
     throw new Error(`Creating an issue in ${repository} returned ${response.status}: ${await response.text()}`);
   }
+  // biome-ignore lint/style/useNamingConvention: GitHub API response key
   const created = (await response.json()) as { html_url: string };
   return created.html_url;
 }

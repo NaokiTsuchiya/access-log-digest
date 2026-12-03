@@ -1,3 +1,4 @@
+import process from "node:process";
 import { CloudWatchClient } from "@aws-sdk/client-cloudwatch";
 import { CloudWatchLogsClient } from "@aws-sdk/client-cloudwatch-logs";
 import { SSMClient } from "@aws-sdk/client-ssm";
@@ -24,11 +25,15 @@ export function createHandler(dependencies: () => Dependencies) {
     const config = loadConfig(env);
     const report = await buildReport(config, now(), {
       query: (queryString, period) =>
-        runInsightsQuery(logs, config.logGroupNames, queryString, period.start, period.end, {
-          wait,
-          pollMilliseconds: 2000,
-          maxPolls: 300,
-        }),
+        runInsightsQuery(
+          logs,
+          { logGroupNames: config.logGroupNames, queryString, start: period.start, end: period.end },
+          {
+            wait,
+            pollMilliseconds: 2000,
+            maxPolls: 300,
+          },
+        ),
       blocked: async (period) =>
         config.webAcl && (await wafBlockedRequests(cloudwatch, config.webAcl, period.start, period.end)),
       alarms: (period) => alarmHistory(cloudwatch, config.alarmNames, period.start, period.end),
