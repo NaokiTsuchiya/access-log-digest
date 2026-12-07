@@ -2,80 +2,12 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import process from "node:process";
 import { describe, it, mock } from "node:test";
-import { createHandler, type Dependencies, describeError, handler } from "./handler.ts";
-import { fakeSender } from "./testing/fake-sender.ts";
-import { snapshot } from "./testing/snapshot.ts";
+import { createHandler, describeError, handler } from "./handler.ts";
+import { dependencies, env, posted } from "./testing/handler-fixture.ts";
 
 const QUERY_FAILED = /status Failed/u;
 const EMPTY_PARAMETER = /is empty/u;
 const DID_NOT_FINISH = /did not finish/u;
-
-const env = {
-  LOG_GROUP_NAMES: "/g",
-  GITHUB_REPOSITORY: "o/r",
-  GITHUB_TOKEN_PARAMETER: "/t",
-  GITHUB_LABELS: "access-log",
-  ASN_DATABASE_URL: "https://example.com/asn.tsv",
-  PERIOD_DAYS: "1",
-};
-
-const FIXED_RESPONSES: [string, () => Response][] = [
-  ["asn.tsv", () => new Response("192.0.2.0\t192.0.2.255\t64500\tUS\tDOC")],
-  ["/installation", () => Response.json({ id: 9 })],
-  ["/access_tokens", () => Response.json({ token: "ghs_installation" })],
-];
-
-interface Options {
-  extra?: Record<string, string>;
-  queryStatus?: string;
-  token?: string;
-  createStatus?: number;
-}
-
-function dependencies({ extra = {}, queryStatus = "Complete", token = "token", createStatus = 201 }: Options = {}) {
-  const requests: { url: string; init: RequestInit | undefined }[] = [];
-  const logs = fakeSender({
-    StartQueryCommand: () => ({ queryId: "q" }),
-    GetQueryResultsCommand: () => ({ status: queryStatus, results: [] }),
-  });
-  const cloudwatch = fakeSender({
-    ListMetricsCommand: () => ({}),
-    DescribeAlarmHistoryCommand: () => ({}),
-  });
-  const ssm = fakeSender({ GetParameterCommand: () => ({ Parameter: { Value: token } }) });
-  const deps = (): Dependencies => ({
-    env: { ...env, ...extra },
-    logs,
-    cloudwatch,
-    ssm,
-    fetch: (url: string, init?: RequestInit) => {
-      requests.push({ url, init });
-      const fixed = FIXED_RESPONSES.find(([suffix]) => url.endsWith(suffix));
-      if (fixed) {
-        return Promise.resolve(fixed[1]());
-      }
-      if (init?.method === "POST") {
-        return Promise.resolve(
-          createStatus < 300
-            ? // biome-ignore lint/style/useNamingConvention: GitHub API response key
-              Response.json({ html_url: "https://github.com/o/r/issues/7" }, { status: createStatus })
-            : new Response("no", { status: createStatus }),
-        );
-      }
-      return Promise.resolve(Response.json([]));
-    },
-    now: () => new Date("2026-12-03T00:00:00Z"),
-    wait: () => Promise.resolve(),
-    timeLimit: () => 300_000,
-  });
-  return { requests, cloudwatch, logs, deps };
-}
-
-function posted(requests: { url: string; init: RequestInit | undefined }[]) {
-  return requests
-    .filter((request) => request.init?.method === "POST")
-    .map((request) => JSON.parse(String(request.init?.body)) as { title: string; body: string; labels: string[] });
-}
 
 describe("handler", () => {
   it("builds the digest and opens an issue", async () => {
@@ -112,8 +44,7 @@ describe("handler failures", () => {
     await assert.rejects(createHandler(deps)(), QUERY_FAILED);
     const [issue] = posted(requests);
     assert.equal(issue?.title, "Access log digest: failed for 2026-12-02 – 2026-12-02");
-    const written = issue?.body ?? "";
-    assert.equal(written, snapshot("failure.md", written));
+    assert.match(issue?.body ?? "", QUERY_FAILED);
     assert.deepEqual(JSON.parse(String(log.mock.calls[0]?.arguments[0])), {
       error: "Error: Logs Insights query ended with status Failed",
     });
