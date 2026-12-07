@@ -35,6 +35,7 @@ jobs:
     needs: version
     permissions:
       contents: read # checkout in the called workflow
+      pull-requests: write # coverage comment in the called workflow, which is skipped outside pull requests
     uses: $/.github/workflows/ci.yml
 
   release:
