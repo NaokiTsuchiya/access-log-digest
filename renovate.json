@@ -5,7 +5,7 @@
   "internalChecksFilter": "strict",
   "automerge": true,
   "automergeType": "pr",
-  "platformAutomerge": false,
+  "platformAutomerge": true,
   "packageRules": [
     {
       "matchPackageNames": ["*"],
