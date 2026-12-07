@@ -139,7 +139,7 @@ npm run e2e     # runs dist/index.mjs end to end against fake AWS and GitHub ser
 npm run test:mutation  # Stryker: mutates src/ and runs the tests that cover each change, about 2 minutes
 ```
 
-The mutation test uses every test in `src/` (examples, properties and snapshots), because a bug that any of them catches is caught. It fails below a score of 88; the report is printed and written to `reports/mutation/index.html`. It changes the files in `src/` while it runs (`inPlace`, because Stryker cannot rewrite `tsconfig.json` with TypeScript 7) and puts them back at the end, so don't edit them meanwhile.
+The mutation test uses every test in `src/` (examples, properties and snapshots), because a bug that any of them catches is caught. Each file has a floor in `mutation-baseline.json`, a little below its score so that the random property tests don't flip it; `node scripts/mutation.ts check` fails when a file is below its floor or has none. On a pull request, CI mutates only the source files that changed, or whose tests changed (`scripts/lib/mutation.ts`), and everything when the setup, the snapshots or the shared test helpers change. Pushes to `main` and releases mutate everything. The report is printed and written to `reports/mutation/`. It changes the files in `src/` while it runs (`inPlace`, because Stryker cannot rewrite `tsconfig.json` with TypeScript 7) and puts them back at the end, so don't edit them meanwhile.
 
 Run the Release workflow on `main` with a version such as `v0.2.0` to tag and publish a release. It runs the same CI workflow first and publishes only if every check passes.
 

@@ -1,0 +1,14 @@
+{
+  "src/asn.ts": 75,
+  "src/aws.ts": 89,
+  "src/config.ts": 85,
+  "src/digest.ts": 91,
+  "src/github-app.ts": 93,
+  "src/handler.ts": 81,
+  "src/http.ts": 81,
+  "src/ip.ts": 90,
+  "src/limit.ts": 80,
+  "src/period.ts": 90,
+  "src/queries.ts": 97,
+  "src/report.ts": 93
+}

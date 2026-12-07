@@ -12,13 +12,13 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome check --error-on-warnings .",
     "fix": "biome check --write .",
-    "test": "node --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-exclude='**/*.test.ts' --test-coverage-exclude='src/testing/**' --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 'src/**/!(*.property|*.snapshot).test.ts'",
+    "test": "node --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-exclude='**/*.test.ts' --test-coverage-exclude='src/testing/**' --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 '{src,scripts}/**/!(*.property|*.snapshot).test.ts'",
     "test:properties": "node --test 'src/**/*.property.test.ts'",
     "test:snapshots": "node --test 'src/**/*.snapshot.test.ts'",
     "snapshot": "UPDATE_SNAPSHOTS=1 npm run test:snapshots",
     "build": "esbuild src/handler.ts --bundle --platform=node --target=node24 --format=esm --external:@aws-sdk/* --legal-comments=none --outfile=dist/index.mjs",
     "e2e": "node --test 'e2e/**/*.test.ts'",
-    "test:mutation": "stryker run"
+    "test:mutation": "stryker run && node scripts/mutation.ts check"
   },
   "devDependencies": {
     "@aws-sdk/client-cloudwatch": "3.1184.0",

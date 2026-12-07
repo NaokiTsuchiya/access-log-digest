@@ -67,9 +67,29 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: $/.github/actions/setup
-      - run: npm run test:mutation
+      - id: targets
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            git diff --name-only "$BASE...HEAD" | node scripts/mutation.ts targets >> "$GITHUB_OUTPUT"
+          else
+            echo "mutate=all" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+      - if: ${{ steps.targets.outputs.mutate != 'none' }}
+        run: |
+          if [ "$MUTATE" = all ]; then
+            npx stryker run
+          else
+            npx stryker run --mutate "$MUTATE"
+          fi
+          node scripts/mutation.ts check
+        env:
+          MUTATE: ${{ steps.targets.outputs.mutate }}
 
   build:
     name: Build and E2E
