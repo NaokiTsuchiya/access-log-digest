@@ -8,16 +8,26 @@ on:
         required: true
         type: string
 
-permissions:
-  contents: read
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    name: Release
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
-    if: github.ref == 'refs/heads/main'
+    if: ${{ github.ref == 'refs/heads/main' }}
     permissions:
       contents: write # gh release create
+      id-token: write # build provenance attestation
+      attestations: write # build provenance attestation
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,10 +36,17 @@ jobs:
       - run: '[[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
         env:
           VERSION: ${{ inputs.version }}
-      - run: npm ci
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
       - run: npm run build
-      - run: cd dist && sha256sum index.mjs > index.mjs.sha256
+      - run: npm run smoke
+      - run: sha256sum index.mjs > index.mjs.sha256
+        working-directory: dist
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/index.mjs
       - run: gh release create "$VERSION" dist/index.mjs dist/index.mjs.sha256 --target "$GITHUB_SHA" --title "$VERSION" --generate-notes
         env:
           VERSION: ${{ inputs.version }}

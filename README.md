@@ -57,7 +57,11 @@ The country column is the country the AS is registered in, not where the visitor
 
 ## Deploying
 
-Each release (created by the Release workflow) attaches a single bundled file, `index.mjs`, and its SHA-256. The AWS SDK is not bundled; the Lambda Node.js runtime provides it.
+Each release (created by the Release workflow) attaches a single bundled file, `index.mjs`, and its SHA-256. The AWS SDK is not bundled; the Lambda Node.js runtime provides it. The file also has a build provenance attestation, which you can check before pinning a new version:
+
+```sh
+gh attestation verify index.mjs --repo NaokiTsuchiya/access-log-digest
+```
 
 - Runtime: `nodejs24.x`, handler `index.handler`
 - Memory: 1024 MB (the IP-to-ASN table is parsed in memory), timeout: 5 minutes
@@ -109,11 +113,12 @@ Then create the function from `data.archive_file.digest`, an EventBridge schedul
 ## Development
 
 ```sh
-npm ci
+npm ci --ignore-scripts
 npm run typecheck
 npm run lint
 npm test        # node:test with 100% coverage
 npm run build   # dist/index.mjs
+npm run smoke   # dist/index.mjs loads and exports handler
 ```
 
 Run the Release workflow on `main` with a version such as `v0.2.0` to tag and publish a release.
