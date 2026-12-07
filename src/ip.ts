@@ -2,6 +2,9 @@ const IPV4 = /^(?<a>\d{1,3})\.(?<b>\d{1,3})\.(?<c>\d{1,3})\.(?<d>\d{1,3})$/u;
 const HEXTET = /^[0-9a-f]{1,4}$/iu;
 const IPV4_PREFIX = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/u;
 const IPV6_PREFIX = /^[0-9a-f]{1,4}:[0-9a-f]{1,4}:[0-9a-f]{1,4}$/iu;
+const IPV6_COMPRESSED_PREFIX = /^(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4})?)?::$/iu;
+const IPV6_PREFIX_GROUPS = 3;
+const LEADING_ZEROS = /^0+(?=.)/u;
 const OCTET = 256n;
 const HEXTET_SIZE = 65_536n;
 
@@ -49,15 +52,21 @@ function parseAddress(text: string): Address | undefined {
   return v6 === undefined ? undefined : { family: 6, value: v6 };
 }
 
-// The log query rounds addresses to "a.b.c" (IPv4 /24) or "x:y:z" (IPv6 /48). See queries.ts.
+// The log query rounds addresses to "a.b.c" (IPv4 /24), "x:y:z" (IPv6 /48), or a compressed IPv6
+// prefix such as "x:y::", "x::" or "::". See queries.ts.
 function networkFromPrefix(prefix: string): Network | undefined {
   if (IPV4_PREFIX.test(prefix)) {
     const value = parseIpv4(`${prefix}.0`);
     return value === undefined ? undefined : { cidr: `${prefix}.0/24`, address: { family: 4, value } };
   }
-  if (IPV6_PREFIX.test(prefix)) {
-    const lower = prefix.toLowerCase();
-    return { cidr: `${lower}::/48`, address: { family: 6, value: parseIpv6(`${lower}::`) as bigint } };
+  if (IPV6_PREFIX.test(prefix) || IPV6_COMPRESSED_PREFIX.test(prefix)) {
+    const groups = prefix
+      .toLowerCase()
+      .split(":")
+      .filter((group) => group !== "")
+      .map((group) => group.replace(LEADING_ZEROS, ""));
+    const padded = [...groups, ...new Array<string>(IPV6_PREFIX_GROUPS - groups.length).fill("0")].join(":");
+    return { cidr: `${padded}::/48`, address: { family: 6, value: parseIpv6(`${padded}::`) as bigint } };
   }
   return undefined;
 }

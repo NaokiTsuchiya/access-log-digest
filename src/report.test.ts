@@ -49,6 +49,7 @@ describe("cell", () => {
     assert.equal(cell(" "), "-");
     assert.equal(cell(undefined), "-");
     assert.equal(cell(3), "`3`");
+    assert.equal(cell("x".repeat(201)), `\`${"x".repeat(200)}…\``);
   });
 });
 
