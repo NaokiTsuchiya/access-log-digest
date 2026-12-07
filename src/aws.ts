@@ -12,6 +12,7 @@ import {
   GetQueryResultsCommand,
   type GetQueryResultsCommandOutput,
   StartQueryCommand,
+  StopQueryCommand,
 } from "@aws-sdk/client-cloudwatch-logs";
 
 import { GetParameterCommand, type GetParameterCommandOutput } from "@aws-sdk/client-ssm";
@@ -36,7 +37,7 @@ async function paginate<Page extends { NextToken?: string | undefined }>(
 }
 
 async function waitForQuery(logs: Sender, queryId: string | undefined, options: QueryOptions): Promise<Row[]> {
-  for (let poll = 0; poll < options.maxPolls; poll += 1) {
+  while (options.timeLeft() > options.pollMilliseconds) {
     // biome-ignore lint/performance/noAwaitInLoops: polls one query until it finishes
     await options.wait(options.pollMilliseconds);
     const output = (await logs.send(new GetQueryResultsCommand({ queryId }))) as GetQueryResultsCommandOutput;
@@ -49,6 +50,7 @@ async function waitForQuery(logs: Sender, queryId: string | undefined, options: 
       throw new Error(`Logs Insights query ended with status ${output.status}`);
     }
   }
+  await logs.send(new StopQueryCommand({ queryId })).catch(() => undefined);
   throw new Error("Logs Insights query did not finish in time");
 }
 
@@ -174,7 +176,7 @@ export type Row = Record<string, string>;
 export interface QueryOptions {
   wait: (milliseconds: number) => Promise<void>;
   pollMilliseconds: number;
-  maxPolls: number;
+  timeLeft: () => number;
 }
 
 export interface InsightsQuery {
