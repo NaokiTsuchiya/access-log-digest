@@ -1,6 +1,9 @@
 import type { AlarmEvent, Row } from "./aws.ts";
 
 const MAX_CELL_LENGTH = 200;
+// GitHub reads "\\" in a table row as an escaped backslash before it looks for cell borders, so the backslashes
+// in front of a pipe are doubled before the pipe is escaped. Otherwise "\|" from a visitor would end the cell.
+const PIPE_WITH_BACKSLASHES = /(?<backslashes>\\*)\|/gu;
 
 function cell(value: string | number | undefined): string {
   const full = String(value ?? "").trim();
@@ -10,7 +13,7 @@ function cell(value: string | number | undefined): string {
   }
   return `\`${text
     .replace(/`/gu, "'")
-    .replace(/\|/gu, "\\|")
+    .replace(PIPE_WITH_BACKSLASHES, "$<backslashes>$<backslashes>\\|")
     .replace(/[\r\n]+/gu, " ")}\``;
 }
 
