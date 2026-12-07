@@ -15,7 +15,8 @@ const TSV = [
 ].join("\n");
 
 const database = parseAsnDatabase(TSV);
-const lookup = (text: string) => database.lookup(parseAddress(text) as NonNullable<ReturnType<typeof parseAddress>>);
+const lookup = (text: string) =>
+  database.lookupAll([parseAddress(text) as NonNullable<ReturnType<typeof parseAddress>>])[0];
 
 describe("parseAsnDatabase", () => {
   it("finds the AS for an address", () => {
@@ -35,6 +36,21 @@ describe("parseAsnDatabase", () => {
   });
   it("handles rows without a country", () => {
     const sparse = parseAsnDatabase("192.0.2.0\t192.0.2.255\t64500\t\tX\n192.0.2.0\t192.0.2.255\tx\tUS\tX");
-    assert.deepEqual(sparse.lookup({ family: 4, value: 0xc0000201n }), { asn: 64_500, country: "", description: "X" });
+    assert.deepEqual(sparse.lookupAll([{ family: 4, value: 0xc0000201n }]), [
+      { asn: 64_500, country: "", description: "X" },
+    ]);
+  });
+  it("looks up several addresses in one pass and handles none", () => {
+    const addresses = ["192.0.2.1", "8.8.8.8", "2001:db8::1"].map(
+      (text) => parseAddress(text) as NonNullable<ReturnType<typeof parseAddress>>,
+    );
+    assert.deepEqual(
+      database.lookupAll(addresses).map((record) => record?.asn),
+      [64_500, undefined, 64_502],
+    );
+    assert.deepEqual(database.lookupAll([]), []);
+    assert.deepEqual(parseAsnDatabase("192.0.2.0\t192.0.2.255\t64500\tUS\tX\n").lookupAll(addresses.slice(0, 1)), [
+      { asn: 64_500, country: "US", description: "X" },
+    ]);
   });
 });

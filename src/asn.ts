@@ -1,33 +1,9 @@
-import type { Address, Family } from "./ip.ts";
-
+import type { Address } from "./ip.ts";
 import { parseAddress } from "./ip.ts";
 
-interface Range extends AsnRecord {
-  start: bigint;
-  end: bigint;
-}
+const NOT_ROUTED = 0;
 
-function byFamily(ranges: Range[], family: Family, address: Address): Range | undefined {
-  if (address.family !== family) {
-    return undefined;
-  }
-  let low = 0;
-  let high = ranges.length - 1;
-  while (low <= high) {
-    const middle = Math.floor((low + high) / 2);
-    const range = ranges[middle] as Range;
-    if (address.value < range.start) {
-      high = middle - 1;
-    } else if (address.value > range.end) {
-      low = middle + 1;
-    } else {
-      return range;
-    }
-  }
-  return undefined;
-}
-
-function parseLine(line: string): { family: Family; range: Range } | undefined {
+function parseLine(line: string): Range | undefined {
   const [startText, endText, asnText, country, description] = line.split("\t");
   if (startText === undefined || endText === undefined || description === undefined) {
     return undefined;
@@ -35,33 +11,55 @@ function parseLine(line: string): { family: Family; range: Range } | undefined {
   const start = parseAddress(startText);
   const end = parseAddress(endText);
   const asn = Number(asnText);
-  if (!(start && end) || start.family !== end.family || asn === 0 || Number.isNaN(asn)) {
+  if (!(start && end) || start.family !== end.family || asn === NOT_ROUTED || Number.isNaN(asn)) {
     return undefined;
   }
   return {
     family: start.family,
-    range: { start: start.value, end: end.value, asn, country: country as string, description: description.trim() },
+    start: start.value,
+    end: end.value,
+    record: { asn, country: country as string, description: description.trim() },
   };
 }
 
-// Reads the iptoasn.com TSV format: range_start, range_end, AS_number, country_code, AS_description.
-function parseAsnDatabase(tsv: string): AsnDatabase {
-  const v4: Range[] = [];
-  const v6: Range[] = [];
-  for (const parsed of tsv.split("\n").map(parseLine)) {
-    if (parsed) {
-      (parsed.family === 4 ? v4 : v6).push(parsed.range);
-    }
+function* ranges(text: string): Generator<Range | undefined> {
+  let from = 0;
+  while (from < text.length) {
+    const newline = text.indexOf("\n", from);
+    const to = newline === -1 ? text.length : newline;
+    yield parseLine(text.slice(from, to));
+    from = to + 1;
   }
-  const order = (a: Range, b: Range) => Number(a.start - b.start > 0n) - Number(a.start - b.start < 0n);
-  v4.sort(order);
-  v6.sort(order);
+}
+
+// Reads the iptoasn.com TSV format: range_start, range_end, AS_number, country_code, AS_description.
+// The table has hundreds of thousands of rows and a digest looks up a handful of networks, so each
+// lookup scans the text once and keeps only the matching rows instead of building an index in memory.
+function contains(range: Range, address: Address): boolean {
+  return address.family === range.family && address.value >= range.start && address.value <= range.end;
+}
+
+function parseAsnDatabase(tsv: string): AsnDatabase {
   return {
-    lookup(address) {
-      const found = byFamily(v4, 4, address) ?? byFamily(v6, 6, address);
-      return found && { asn: found.asn, country: found.country, description: found.description };
+    lookupAll(addresses) {
+      const found: (AsnRecord | undefined)[] = addresses.map(() => undefined);
+      for (const range of addresses.length === 0 ? [] : ranges(tsv)) {
+        for (const [index, address] of addresses.entries()) {
+          if (range && found[index] === undefined && contains(range, address)) {
+            found[index] = range.record;
+          }
+        }
+      }
+      return found;
     },
   };
+}
+
+interface Range {
+  family: Address["family"];
+  start: bigint;
+  end: bigint;
+  record: AsnRecord;
 }
 
 export interface AsnRecord {
@@ -71,7 +69,7 @@ export interface AsnRecord {
 }
 
 export interface AsnDatabase {
-  lookup: (address: Address) => AsnRecord | undefined;
+  lookupAll: (addresses: Address[]) => (AsnRecord | undefined)[];
 }
 
 export { parseAsnDatabase };

@@ -60,7 +60,7 @@ The country column is the country the AS is registered in, not where the visitor
 Each release (created by the Release workflow) attaches a single bundled file, `index.mjs`, and its SHA-256. The AWS SDK is not bundled; the Lambda Node.js runtime provides it.
 
 - Runtime: `nodejs24.x`, handler `index.handler`
-- Memory: 1024 MB (the IP-to-ASN table is parsed in memory), timeout: 5 minutes
+- Memory: 512 MB (the IP-to-ASN table, about 30 MB of text, is held in memory once), timeout: 5 minutes
 - Outbound internet access to the `ASN_DATABASE_URL` host and `api.github.com`
 
 Permissions the function needs:
