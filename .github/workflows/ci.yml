@@ -49,14 +49,48 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read # checkout
+    outputs:
+      coverage: ${{ steps.coverage.outputs.comment }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: $/.github/actions/setup
       - run: npm test
+      - id: coverage
+        if: ${{ !cancelled() && hashFiles('lcov.info') != '' }}
+        run: |
+          {
+            echo "comment<<EOF_COVERAGE"
+            node scripts/coverage-comment.ts lcov.info "$COMMIT"
+            echo "EOF_COVERAGE"
+          } >> "$GITHUB_OUTPUT"
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
       - run: npm run test:properties
       - run: npm run test:snapshots
+
+  coverage-comment:
+    name: Coverage comment
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.test.outputs.coverage != '' }}
+    needs: [test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write # create or update the coverage comment
+    steps:
+      - run: |
+          id=$(gh api "repos/$REPOSITORY/issues/$PR/comments?per_page=100" --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- coverage -->")))][0].id // empty')
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPOSITORY/issues/comments/$id" -f body="$BODY" > /dev/null
+          else
+            gh api "repos/$REPOSITORY/issues/$PR/comments" -f body="$BODY" > /dev/null
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BODY: ${{ needs.test.outputs.coverage }}
 
   build:
     name: Build and E2E

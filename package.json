@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome check --error-on-warnings .",
     "fix": "biome check --write .",
-    "test": "node --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-exclude='**/*.test.ts' --test-coverage-exclude='src/testing/**' --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 'src/**/!(*.property|*.snapshot).test.ts'",
+    "test": "node --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-exclude='**/*.test.ts' --test-coverage-exclude='src/testing/**' --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info '{src,scripts}/**/!(*.property|*.snapshot).test.ts'",
     "test:properties": "node --test 'src/**/*.property.test.ts'",
     "test:snapshots": "node --test 'src/**/*.snapshot.test.ts'",
     "snapshot": "UPDATE_SNAPSHOTS=1 npm run test:snapshots",
