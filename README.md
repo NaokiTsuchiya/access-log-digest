@@ -133,7 +133,7 @@ npm run lint
 npm test        # node:test with 100% coverage
 npm run snapshot  # rewrite src/snapshots/ after an intended change to the issue or the queries; review the diff
 npm run build   # dist/index.mjs
-npm run smoke   # dist/index.mjs loads and exports handler
+npm run e2e     # runs dist/index.mjs end to end against fake AWS and GitHub services on localhost
 ```
 
 Run the Release workflow on `main` with a version such as `v0.2.0` to tag and publish a release.
