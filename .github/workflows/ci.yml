@@ -70,6 +70,39 @@ jobs:
       - run: npm run test:properties
       - run: npm run test:snapshots
 
+  mutation:
+    name: Mutation
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read # checkout
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+      - id: targets
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            git diff --name-only "$BASE...HEAD" | node scripts/mutation.ts targets >> "$GITHUB_OUTPUT"
+          else
+            echo "mutate=all" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+      - if: ${{ steps.targets.outputs.mutate != 'none' }}
+        run: |
+          if [ "$MUTATE" = all ]; then
+            npx stryker run
+          else
+            npx stryker run --mutate "$MUTATE"
+          fi
+          node scripts/mutation.ts check
+        env:
+          MUTATE: ${{ steps.targets.outputs.mutate }}
+
   coverage-comment:
     name: Coverage comment
     if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.test.outputs.coverage != '' }}
@@ -124,7 +157,7 @@ jobs:
   check:
     name: Check
     if: ${{ always() }}
-    needs: [typecheck, lint, test, build, workflows]
+    needs: [typecheck, lint, test, mutation, build, workflows]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions: {}
