@@ -49,16 +49,24 @@ function summarizeDays(
 }
 
 function summarizeSources(rows: Row[], asn: AsnDatabase | undefined): SourceSummary[] {
-  return rows.map((row) => {
+  const networks = rows.map((row) => networkFromPrefix(row["network"] ?? ""));
+  const known = networks.filter((network) => network !== undefined);
+  const records = new Map(
+    (asn?.lookupAll(known.map((network) => network.address)) ?? []).map((record, index) => [
+      known[index]?.cidr,
+      record,
+    ]),
+  );
+  return rows.map((row, index) => {
     const prefix = row["network"] ?? "";
-    const network = networkFromPrefix(prefix);
+    const network = networks[index];
     const summary: SourceSummary = {
       network: network?.cidr ?? prefix,
       requests: count(row, "requests"),
       addresses: count(row, "addresses"),
       denied: count(row, "denied"),
     };
-    const record = network && asn?.lookup(network.address);
+    const record = network && records.get(network.cidr);
     if (record) {
       summary.asn = `AS${record.asn} ${record.description}`;
       summary.country = record.country;
