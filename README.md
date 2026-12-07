@@ -135,7 +135,7 @@ npm run build   # dist/index.mjs
 npm run smoke   # dist/index.mjs loads and exports handler
 ```
 
-Run the Release workflow on `main` with a version such as `v0.2.0` to tag and publish a release.
+Run the Release workflow on `main` with a version such as `v0.2.0` to tag and publish a release. It runs the same CI workflow first and publishes only if every check passes.
 
 ## License
 
