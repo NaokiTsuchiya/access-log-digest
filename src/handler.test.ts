@@ -4,6 +4,7 @@ import process from "node:process";
 import { describe, it, mock } from "node:test";
 import { createHandler, type Dependencies, describeError, handler } from "./handler.ts";
 import { fakeSender } from "./testing/fake-sender.ts";
+import { snapshot } from "./testing/snapshot.ts";
 
 const QUERY_FAILED = /status Failed/u;
 const EMPTY_PARAMETER = /is empty/u;
@@ -111,7 +112,8 @@ describe("handler failures", () => {
     await assert.rejects(createHandler(deps)(), QUERY_FAILED);
     const [issue] = posted(requests);
     assert.equal(issue?.title, "Access log digest: failed for 2026-12-02 – 2026-12-02");
-    assert.match(issue?.body ?? "", QUERY_FAILED);
+    const written = issue?.body ?? "";
+    assert.equal(written, snapshot("failure.md", written));
     assert.deepEqual(JSON.parse(String(log.mock.calls[0]?.arguments[0])), {
       error: "Error: Logs Insights query ended with status Failed",
     });
