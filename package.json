@@ -17,13 +17,16 @@
     "test:snapshots": "node --test 'src/**/*.snapshot.test.ts'",
     "snapshot": "UPDATE_SNAPSHOTS=1 npm run test:snapshots",
     "build": "esbuild src/handler.ts --bundle --platform=node --target=node24 --format=esm --external:@aws-sdk/* --legal-comments=none --outfile=dist/index.mjs",
-    "e2e": "node --test 'e2e/**/*.test.ts'"
+    "e2e": "node --test 'e2e/**/*.test.ts'",
+    "test:mutation": "stryker run"
   },
   "devDependencies": {
     "@aws-sdk/client-cloudwatch": "3.1184.0",
     "@aws-sdk/client-cloudwatch-logs": "3.1184.0",
     "@aws-sdk/client-ssm": "3.1184.0",
     "@biomejs/biome": "2.6.10",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/tap-runner": "10.1.1",
     "@types/node": "24.19.4",
     "esbuild": "0.28.2",
     "fast-check": "4.11.0",
