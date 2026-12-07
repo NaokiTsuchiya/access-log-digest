@@ -19,11 +19,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    if: ${{ github.ref == 'refs/heads/main' }}
+    permissions: {}
+    steps:
+      - run: '[[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+        env:
+          VERSION: ${{ inputs.version }}
+
+  checks:
+    name: Checks
+    needs: version
+    permissions:
+      contents: read # checkout in the called workflow
+    uses: $/.github/workflows/ci.yml
+
   release:
     name: Release
+    needs: checks
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    if: ${{ github.ref == 'refs/heads/main' }}
     permissions:
       contents: write # gh release create
       id-token: write # build provenance attestation
@@ -32,13 +50,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: '[[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
-        env:
-          VERSION: ${{ inputs.version }}
       - uses: $/.github/actions/setup
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test
       - run: npm run build
       - run: npm run e2e
       - run: sha256sum index.mjs > index.mjs.sha256
