@@ -1,7 +1,10 @@
 import type { AlarmEvent, Row } from "./aws.ts";
 
+const MAX_CELL_LENGTH = 200;
+
 function cell(value: string | number | undefined): string {
-  const text = String(value ?? "").trim();
+  const full = String(value ?? "").trim();
+  const text = full.length > MAX_CELL_LENGTH ? `${full.slice(0, MAX_CELL_LENGTH)}…` : full;
   if (text === "") {
     return "-";
   }

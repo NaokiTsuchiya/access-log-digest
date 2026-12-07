@@ -3,6 +3,9 @@ const DEFAULT_SCAN_PATTERN =
 
 const DEFAULT_ASN_DATABASE_URL = "https://iptoasn.com/data/ip2asn-combined.tsv.gz";
 
+// Hourly bins for 31 days stay under the 1,000 rows a Logs Insights query returns by default.
+const MAX_PERIOD_DAYS = 31;
+const MAX_TOP_N = 100;
 const REPOSITORY = /^[\w.-]+\/[\w.-]+$/u;
 
 type Env = Record<string, string | undefined>;
@@ -22,14 +25,14 @@ function list(value: string | undefined): string[] {
     .filter((item) => item !== "");
 }
 
-function positiveInteger(env: Env, name: string, fallback: number): number {
+function positiveInteger(env: Env, name: string, fallback: number, max: number): number {
   const text = env[name]?.trim();
   if (!text) {
     return fallback;
   }
   const value = Number(text);
-  if (!Number.isInteger(value) || value < 1) {
-    throw new Error(`${name} must be a positive integer`);
+  if (!Number.isInteger(value) || value < 1 || value > max) {
+    throw new Error(`${name} must be an integer from 1 to ${max}`);
   }
   return value;
 }
@@ -60,9 +63,9 @@ function loadConfig(env: Env): Config {
     repository,
     tokenParameter: required(env, "GITHUB_TOKEN_PARAMETER"),
     labels: list(env["GITHUB_LABELS"]),
-    days: positiveInteger(env, "PERIOD_DAYS", 7),
+    days: positiveInteger(env, "PERIOD_DAYS", 7, MAX_PERIOD_DAYS),
     timeZone: timeZone(env),
-    top: positiveInteger(env, "TOP_N", 15),
+    top: positiveInteger(env, "TOP_N", 15, MAX_TOP_N),
     scanPattern: env["SCAN_PATTERN"]?.trim() || DEFAULT_SCAN_PATTERN,
     asnDatabaseUrl: env["ASN_DATABASE_URL"]?.trim() || DEFAULT_ASN_DATABASE_URL,
     alarmNames: list(env["ALARM_NAMES"]),

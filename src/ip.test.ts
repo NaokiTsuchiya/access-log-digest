@@ -47,6 +47,15 @@ describe("networkFromPrefix", () => {
       address: { family: 6, value: 0x20010db80001n * 2n ** 80n },
     });
   });
+  it("expands compressed IPv6 prefixes", () => {
+    const cidr = (prefix: string) => networkFromPrefix(prefix)?.cidr;
+    assert.equal(cidr("2001:db8::"), "2001:db8:0::/48");
+    assert.equal(cidr("2400::"), "2400:0:0::/48");
+    assert.equal(cidr("::"), "0:0:0::/48");
+    assert.equal(cidr("2001:0db8::"), "2001:db8:0::/48");
+    assert.equal(networkFromPrefix("2001:db8::")?.address.value, 0x20010db8n * 2n ** 96n);
+    assert.equal(networkFromPrefix("2001:db8:1::"), undefined);
+  });
   it("leaves anything else alone", () => {
     assert.equal(networkFromPrefix("unknown"), undefined);
     assert.equal(networkFromPrefix("999.0.2"), undefined);

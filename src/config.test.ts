@@ -5,8 +5,8 @@ import { DEFAULT_ASN_DATABASE_URL, DEFAULT_SCAN_PATTERN, loadConfig } from "./co
 const LOG_GROUP_NAMES = /LOG_GROUP_NAMES is required/u;
 const GITHUB_TOKEN_PARAMETER = /GITHUB_TOKEN_PARAMETER is required/u;
 const OWNER_NAME = /owner\/name/u;
-const PERIOD_DAYS_MUST = /PERIOD_DAYS must be a positive integer/u;
-const TOP_MUST_POSITIVE = /TOP_N must be a positive integer/u;
+const PERIOD_DAYS_MUST = /PERIOD_DAYS must be an integer from 1 to 31/u;
+const TOP_MUST_POSITIVE = /TOP_N must be an integer from 1 to 100/u;
 const NOT_VALID_TIME = /not a valid time zone/u;
 
 const minimal = {
@@ -66,6 +66,8 @@ describe("loadConfig", () => {
     assert.throws(() => loadConfig({ ...minimal, GITHUB_REPOSITORY: "repo" }), OWNER_NAME);
     assert.throws(() => loadConfig({ ...minimal, PERIOD_DAYS: "0" }), PERIOD_DAYS_MUST);
     assert.throws(() => loadConfig({ ...minimal, TOP_N: "1.5" }), TOP_MUST_POSITIVE);
+    assert.throws(() => loadConfig({ ...minimal, PERIOD_DAYS: "32" }), PERIOD_DAYS_MUST);
+    assert.throws(() => loadConfig({ ...minimal, TOP_N: "101" }), TOP_MUST_POSITIVE);
     assert.throws(() => loadConfig({ ...minimal, TIME_ZONE: "Mars/Base" }), NOT_VALID_TIME);
   });
 });
