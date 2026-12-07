@@ -55,6 +55,7 @@ jobs:
       - uses: $/.github/actions/setup
       - run: npm test
       - run: npm run test:properties
+      - run: npm run test:snapshots
 
   build:
     name: Build
