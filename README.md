@@ -130,7 +130,7 @@ Then create the function from `data.archive_file.digest`, an EventBridge schedul
 npm ci --ignore-scripts
 npm run typecheck
 npm run lint
-npm test        # node:test with 100% coverage
+npm test        # node:test with 100% coverage, and fast-check properties in *.property.test.ts
 npm run build   # dist/index.mjs
 npm run smoke   # dist/index.mjs loads and exports handler
 ```
