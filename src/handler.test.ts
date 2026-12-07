@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { generateKeyPairSync } from "node:crypto";
 import process from "node:process";
 import { describe, it, mock } from "node:test";
 import { createHandler, type Dependencies, describeError, handler } from "./handler.ts";
@@ -16,6 +17,12 @@ const env = {
   ASN_DATABASE_URL: "https://example.com/asn.tsv",
   PERIOD_DAYS: "1",
 };
+
+const FIXED_RESPONSES: [string, () => Response][] = [
+  ["asn.tsv", () => new Response("192.0.2.0\t192.0.2.255\t64500\tUS\tDOC")],
+  ["/installation", () => Response.json({ id: 9 })],
+  ["/access_tokens", () => Response.json({ token: "ghs_installation" })],
+];
 
 interface Options {
   extra?: Record<string, string>;
@@ -42,8 +49,9 @@ function dependencies({ extra = {}, queryStatus = "Complete", token = "token", c
     ssm,
     fetch: (url: string, init?: RequestInit) => {
       requests.push({ url, init });
-      if (url.endsWith("asn.tsv")) {
-        return Promise.resolve(new Response("192.0.2.0\t192.0.2.255\t64500\tUS\tDOC"));
+      const fixed = FIXED_RESPONSES.find(([suffix]) => url.endsWith(suffix));
+      if (fixed) {
+        return Promise.resolve(fixed[1]());
       }
       if (init?.method === "POST") {
         return Promise.resolve(
@@ -117,6 +125,23 @@ describe("handler failures", () => {
     const logged = JSON.parse(String(log.mock.calls[0]?.arguments[0])) as { reportError: string };
     assert.match(logged.reportError, EMPTY_PARAMETER);
     log.mock.restore();
+  });
+});
+
+describe("handler with a GitHub App", () => {
+  it("exchanges the app key for an installation token", async () => {
+    mock.method(console, "log", () => undefined);
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+    const { deps, requests } = dependencies({
+      extra: { GITHUB_TOKEN_PARAMETER: "", GITHUB_APP_ID: "1", GITHUB_APP_PRIVATE_KEY_PARAMETER: "/k" },
+      token: pem,
+    });
+    assert.deepEqual(await createHandler(deps)(), { issue: "https://github.com/o/r/issues/7" });
+    assert.ok(requests.some((request) => request.url.endsWith("/app/installations/9/access_tokens")));
+    const issueRequest = requests.find((request) => request.init?.method === "POST" && request.url.endsWith("/issues"));
+    assert.equal(new Headers(issueRequest?.init?.headers).get("authorization"), "Bearer ghs_installation");
+    mock.restoreAll();
   });
 });
 

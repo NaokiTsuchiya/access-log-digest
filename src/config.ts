@@ -3,6 +3,7 @@ const DEFAULT_SCAN_PATTERN =
 
 const DEFAULT_ASN_DATABASE_URL = "https://iptoasn.com/data/ip2asn-combined.tsv.gz";
 
+const APP_ID = /^\d+$/u;
 // Hourly bins for 31 days stay under the 1,000 rows a Logs Insights query returns by default.
 const MAX_PERIOD_DAYS = 31;
 const MAX_TOP_N = 100;
@@ -46,6 +47,22 @@ function timeZone(env: Env): string {
   }
 }
 
+function auth(env: Env): GitHubAuth {
+  const tokenParameter = env["GITHUB_TOKEN_PARAMETER"]?.trim();
+  const appId = env["GITHUB_APP_ID"]?.trim();
+  const privateKeyParameter = env["GITHUB_APP_PRIVATE_KEY_PARAMETER"]?.trim();
+  if (tokenParameter && !appId && !privateKeyParameter) {
+    return { kind: "token", parameter: tokenParameter };
+  }
+  if (!tokenParameter && appId && privateKeyParameter) {
+    if (!APP_ID.test(appId)) {
+      throw new Error("GITHUB_APP_ID must be a number");
+    }
+    return { kind: "app", appId, privateKeyParameter };
+  }
+  throw new Error("Set either GITHUB_TOKEN_PARAMETER, or both GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY_PARAMETER");
+}
+
 function loadConfig(env: Env): Config {
   const logGroupNames = list(env["LOG_GROUP_NAMES"]);
   if (logGroupNames.length === 0) {
@@ -61,7 +78,7 @@ function loadConfig(env: Env): Config {
     title: env["DIGEST_TITLE"]?.trim() || "Access log digest",
     logGroupNames,
     repository,
-    tokenParameter: required(env, "GITHUB_TOKEN_PARAMETER"),
+    auth: auth(env),
     labels: list(env["GITHUB_LABELS"]),
     days: positiveInteger(env, "PERIOD_DAYS", 7, MAX_PERIOD_DAYS),
     timeZone: timeZone(env),
@@ -80,7 +97,7 @@ export interface Config {
   title: string;
   logGroupNames: string[];
   repository: string;
-  tokenParameter: string;
+  auth: GitHubAuth;
   labels: string[];
   days: number;
   timeZone: string;
@@ -90,5 +107,9 @@ export interface Config {
   webAcl?: { name: string; region?: string };
   alarmNames: string[];
 }
+
+export type GitHubAuth =
+  | { kind: "token"; parameter: string }
+  | { kind: "app"; appId: string; privateKeyParameter: string };
 
 export { DEFAULT_ASN_DATABASE_URL, DEFAULT_SCAN_PATTERN, loadConfig };

@@ -6,6 +6,7 @@ import { parseAsnDatabase } from "./asn.ts";
 import { alarmHistory, runInsightsQuery, type Sender, secureParameter, sleep, wafBlockedRequests } from "./aws.ts";
 import { type Config, loadConfig } from "./config.ts";
 import { buildReport } from "./digest.ts";
+import { installationToken } from "./github-app.ts";
 import { createIssue, downloadText, type Fetch, type GitHubClient } from "./http.ts";
 import { previousDays } from "./period.ts";
 import { render } from "./report.ts";
@@ -42,6 +43,19 @@ async function digest(config: Config, dependencies: Dependencies, client: () => 
   return await createIssue(await client(), config.repository, { ...render(report), labels: config.labels });
 }
 
+async function githubToken(config: Config, dependencies: Dependencies): Promise<string> {
+  if (config.auth.kind === "token") {
+    return await secureParameter(dependencies.ssm, config.auth.parameter);
+  }
+  const privateKey = await secureParameter(dependencies.ssm, config.auth.privateKeyParameter);
+  return await installationToken(
+    dependencies.fetch,
+    { appId: config.auth.appId, privateKey },
+    config.repository,
+    dependencies.now(),
+  );
+}
+
 async function reportFailure(config: Config, dependencies: Dependencies, client: GitHubClient, error: unknown) {
   const period = previousDays(dependencies.now(), config.days, config.timeZone);
   const range = `${period.days[0]} – ${period.days.at(-1)}`;
@@ -68,7 +82,7 @@ function createHandler(dependencies: () => Dependencies) {
     const client = async () => {
       github ??= {
         fetch: withContext.fetch,
-        token: await secureParameter(withContext.ssm, config.tokenParameter),
+        token: await githubToken(config, withContext),
         wait: withContext.wait,
       };
       return github;

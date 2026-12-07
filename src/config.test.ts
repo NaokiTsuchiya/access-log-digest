@@ -3,7 +3,9 @@ import { describe, it } from "node:test";
 import { DEFAULT_ASN_DATABASE_URL, DEFAULT_SCAN_PATTERN, loadConfig } from "./config.ts";
 
 const LOG_GROUP_NAMES = /LOG_GROUP_NAMES is required/u;
-const GITHUB_TOKEN_PARAMETER = /GITHUB_TOKEN_PARAMETER is required/u;
+const REPOSITORY_REQUIRED = /GITHUB_REPOSITORY is required/u;
+const EITHER_AUTH = /Set either GITHUB_TOKEN_PARAMETER, or both GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY_PARAMETER/u;
+const APP_ID_NUMBER = /GITHUB_APP_ID must be a number/u;
 const OWNER_NAME = /owner\/name/u;
 const PERIOD_DAYS_MUST = /PERIOD_DAYS must be an integer from 1 to 31/u;
 const TOP_MUST_POSITIVE = /TOP_N must be an integer from 1 to 100/u;
@@ -21,7 +23,7 @@ describe("loadConfig", () => {
       title: "Access log digest",
       logGroupNames: ["/aws/example"],
       repository: "owner/repo",
-      tokenParameter: "/digest/token",
+      auth: { kind: "token", parameter: "/digest/token" },
       labels: [],
       days: 7,
       timeZone: "UTC",
@@ -59,10 +61,26 @@ describe("loadConfig", () => {
     assert.deepEqual(config.alarmNames, ["a", "b"]);
     assert.deepEqual(loadConfig({ ...minimal, WAF_WEB_ACL_NAME: "acl" }).webAcl, { name: "acl" });
   });
+});
+
+describe("loadConfig GitHub authentication", () => {
+  it("reads GitHub App credentials instead of a token", () => {
+    const app = {
+      ...minimal,
+      GITHUB_TOKEN_PARAMETER: "",
+      GITHUB_APP_ID: "123",
+      GITHUB_APP_PRIVATE_KEY_PARAMETER: "/k",
+    };
+    assert.deepEqual(loadConfig(app).auth, { kind: "app", appId: "123", privateKeyParameter: "/k" });
+    assert.throws(() => loadConfig({ ...app, GITHUB_APP_ID: "abc" }), APP_ID_NUMBER);
+    assert.throws(() => loadConfig({ ...app, GITHUB_APP_PRIVATE_KEY_PARAMETER: "" }), EITHER_AUTH);
+    assert.throws(() => loadConfig({ ...app, GITHUB_TOKEN_PARAMETER: "/t" }), EITHER_AUTH);
+  });
 
   it("rejects missing or invalid values", () => {
     assert.throws(() => loadConfig({ ...minimal, LOG_GROUP_NAMES: " , " }), LOG_GROUP_NAMES);
-    assert.throws(() => loadConfig({ ...minimal, GITHUB_TOKEN_PARAMETER: " " }), GITHUB_TOKEN_PARAMETER);
+    assert.throws(() => loadConfig({ ...minimal, GITHUB_TOKEN_PARAMETER: " " }), EITHER_AUTH);
+    assert.throws(() => loadConfig({ ...minimal, GITHUB_REPOSITORY: " " }), REPOSITORY_REQUIRED);
     assert.throws(() => loadConfig({ ...minimal, GITHUB_REPOSITORY: "repo" }), OWNER_NAME);
     assert.throws(() => loadConfig({ ...minimal, PERIOD_DAYS: "0" }), PERIOD_DAYS_MUST);
     assert.throws(() => loadConfig({ ...minimal, TOP_N: "1.5" }), TOP_MUST_POSITIVE);

@@ -29,7 +29,11 @@ function retryable(response: Response): boolean {
   return response.status === HTTP_TOO_MANY_REQUESTS || response.status >= HTTP_SERVER_ERROR;
 }
 
-function github(client: GitHubClient, path: string, init: RequestInit = {}): Promise<Response> {
+function github(
+  client: Pick<GitHubClient, "fetch" | "token">,
+  path: string,
+  init: RequestInit = {},
+): Promise<Response> {
   return client.fetch(`${GITHUB_API}${path}`, {
     ...init,
     headers: {
@@ -100,4 +104,4 @@ export interface Issue {
   labels: string[];
 }
 
-export { createIssue, downloadText, findIssue, ISSUE_BODY_LIMIT };
+export { createIssue, downloadText, findIssue, github, ISSUE_BODY_LIMIT };
