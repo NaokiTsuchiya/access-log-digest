@@ -20,11 +20,11 @@
     "e2e": "node --test 'e2e/**/*.test.ts'"
   },
   "devDependencies": {
-    "@aws-sdk/client-cloudwatch": "3.1179.0",
-    "@aws-sdk/client-cloudwatch-logs": "3.1179.0",
-    "@aws-sdk/client-ssm": "3.1179.0",
-    "@biomejs/biome": "2.6.9",
-    "@types/node": "24.19.3",
+    "@aws-sdk/client-cloudwatch": "3.1184.0",
+    "@aws-sdk/client-cloudwatch-logs": "3.1184.0",
+    "@aws-sdk/client-ssm": "3.1184.0",
+    "@biomejs/biome": "2.6.10",
+    "@types/node": "24.19.4",
     "esbuild": "0.28.2",
     "fast-check": "4.11.0",
     "typescript": "7.0.2"
