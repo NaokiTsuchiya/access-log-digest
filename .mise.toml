@@ -1,4 +1,4 @@
 [tools]
-node = "24.23.0"
+node = "26.14.0"
 jactionlint = "v2.7.0"
 shellcheck = "0.12.0"
