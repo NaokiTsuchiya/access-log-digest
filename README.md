@@ -52,9 +52,9 @@ All settings are environment variables.
 | `GITHUB_TOKEN_PARAMETER` | one of the two ways | | name of an SSM SecureString parameter holding a GitHub token that can read and write issues there |
 | `GITHUB_LABELS` | no | | comma-separated labels for the issue (they must exist) |
 | `DIGEST_TITLE` | no | `Access log digest` | issue title prefix |
-| `PERIOD_DAYS` | no | `7` | number of complete days before today to cover |
+| `PERIOD_DAYS` | no | `7` | number of complete days before today to cover, up to 31 |
 | `TIME_ZONE` | no | `UTC` | IANA time zone for day boundaries |
-| `TOP_N` | no | `15` | rows per ranking |
+| `TOP_N` | no | `15` | rows per ranking, up to 100 |
 | `SCAN_PATTERN` | no | see `src/config.ts` | Logs Insights regular expression for scan-like paths |
 | `WAF_WEB_ACL_NAME` | no | | web ACL whose `BlockedRequests` metrics to include |
 | `WAF_REGION` | no | | the metrics' `Region` dimension; leave empty for CloudFront web ACLs |
