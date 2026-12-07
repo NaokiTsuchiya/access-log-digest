@@ -64,43 +64,47 @@ function epochSeconds(date: Date): number {
   return date.getTime() / 1000;
 }
 
-const CLOUDWATCH = new Map<string, () => unknown>(
-  Object.entries({
-    ListMetrics: () => ({
-      Metrics: [
-        {
-          Namespace: "AWS/WAFV2",
-          MetricName: "BlockedRequests",
-          Dimensions: [
-            { Name: "WebACL", Value: "blog" },
-            { Name: "Rule", Value: "RateLimit" },
-          ],
-        },
-      ],
-    }),
-    GetMetricData: () => ({
-      MetricDataResults: [
-        {
-          Id: "m0",
-          Label: "RateLimit",
-          StatusCode: "Complete",
-          Timestamps: [epochSeconds(yesterdayAt(10))],
-          Values: [7],
-        },
-      ],
-    }),
-    DescribeAlarmHistory: () => ({
-      AlarmHistoryItems: [
-        {
-          AlarmName: "burst",
-          Timestamp: epochSeconds(yesterdayAt(11)),
-          HistoryItemType: "StateUpdate",
-          HistorySummary: "Alarm updated from OK to ALARM",
-        },
-      ],
-    }),
-  }),
-);
+function listMetrics(): unknown {
+  return {
+    Metrics: [
+      {
+        Namespace: "AWS/WAFV2",
+        MetricName: "BlockedRequests",
+        Dimensions: [
+          { Name: "WebACL", Value: "blog" },
+          { Name: "Rule", Value: "RateLimit" },
+        ],
+      },
+    ],
+  };
+}
+
+function getMetricData(): unknown {
+  return {
+    MetricDataResults: [
+      {
+        Id: "m0",
+        Label: "RateLimit",
+        StatusCode: "Complete",
+        Timestamps: [epochSeconds(yesterdayAt(10))],
+        Values: [7],
+      },
+    ],
+  };
+}
+
+function describeAlarmHistory(): unknown {
+  return {
+    AlarmHistoryItems: [
+      {
+        AlarmName: "burst",
+        Timestamp: epochSeconds(yesterdayAt(11)),
+        HistoryItemType: "StateUpdate",
+        HistorySummary: "Alarm updated from OK to ALARM",
+      },
+    ],
+  };
+}
 
 async function readBody(request: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
@@ -140,13 +144,14 @@ function awsJson(target: string, body: string, privateKeyPem: string): unknown {
       };
     case "AmazonSSM.GetParameter":
       return { Parameter: { Name: "/digest/app-key", Type: "SecureString", Value: privateKeyPem } };
-    default: {
-      const reply = CLOUDWATCH.get(target.replace("GraniteServiceVersion20100801.", ""));
-      if (!reply) {
-        throw new Error(`Unexpected AWS call ${target}`);
-      }
-      return reply();
-    }
+    case "GraniteServiceVersion20100801.ListMetrics":
+      return listMetrics();
+    case "GraniteServiceVersion20100801.GetMetricData":
+      return getMetricData();
+    case "GraniteServiceVersion20100801.DescribeAlarmHistory":
+      return describeAlarmHistory();
+    default:
+      throw new Error(`Unexpected AWS call ${target}`);
   }
 }
 
