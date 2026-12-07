@@ -31,6 +31,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      - run: npm run test:properties
       - run: npm run build
       - run: npm run smoke
       - run: jactionlint --profile pedantic --strict-exit --shellcheck=shellcheck
