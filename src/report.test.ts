@@ -24,6 +24,7 @@ const ENV = /\| `\/\.env` \| {2}\| {2}\|/u;
 describe("cell", () => {
   it("keeps visitor text inert", () => {
     assert.equal(cell("a|b`c\r\nd"), "`a\\|b'c d`");
+    assert.equal(cell("a\\|b"), "`a\\\\\\|b`");
     assert.equal(cell(" "), "-");
     assert.equal(cell(undefined), "-");
     assert.equal(cell(3), "`3`");
