@@ -13,7 +13,8 @@
     "lint": "biome check --error-on-warnings .",
     "fix": "biome check --write .",
     "test": "node --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-exclude='**/*.test.ts' --test-coverage-exclude='src/testing/**' --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 'src/**/*.test.ts'",
-    "build": "esbuild src/handler.ts --bundle --platform=node --target=node24 --format=esm --external:@aws-sdk/* --legal-comments=none --outfile=dist/index.mjs"
+    "build": "esbuild src/handler.ts --bundle --platform=node --target=node24 --format=esm --external:@aws-sdk/* --legal-comments=none --outfile=dist/index.mjs",
+    "smoke": "node --input-type=module --eval \"const module = await import('./dist/index.mjs'); if (typeof module.handler !== 'function') { throw new Error('dist/index.mjs does not export handler'); }\""
   },
   "devDependencies": {
     "@aws-sdk/client-cloudwatch": "3.1179.0",
