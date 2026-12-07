@@ -130,7 +130,7 @@ Then create the function from `data.archive_file.digest`, an EventBridge schedul
 npm ci --ignore-scripts
 npm run typecheck
 npm run lint
-npm test        # node:test with 100% coverage, from the example tests only
+npm test        # node:test with 100% coverage, from the example tests only; writes lcov.info
 npm run test:properties  # fast-check properties in *.property.test.ts, not counted for coverage
 npm run test:snapshots  # compare with src/snapshots/, not counted for coverage
 npm run snapshot  # rewrite src/snapshots/ after an intended change to the issue or the queries; review the diff
@@ -140,6 +140,8 @@ npm run test:mutation  # Stryker: mutates src/ and runs the tests that cover eac
 ```
 
 The mutation test uses every test in `src/` (examples, properties and snapshots), because a bug that any of them catches is caught. Each file has a floor in `mutation-baseline.json`, a little below its score so that the random property tests don't flip it; `node scripts/mutation.ts check` fails when a file is below its floor or has none. On a pull request, CI mutates only the source files that changed, or whose tests changed (`scripts/lib/mutation.ts`), and everything when the setup, the snapshots or the shared test helpers change. Pushes to `main` and releases mutate everything. The report is printed and written to `reports/mutation/`. It changes the files in `src/` while it runs (`inPlace`, because Stryker cannot rewrite `tsconfig.json` with TypeScript 7) and puts them back at the end, so don't edit them meanwhile.
+
+On a pull request from this repository, CI posts the coverage of `npm test` as a comment (`scripts/coverage-comment.ts`) and updates the same comment on each push, also when the coverage check fails. Pull requests from forks get no comment, because their token cannot write.
 
 Run the Release workflow on `main` with a version such as `v0.2.0` to tag and publish a release. It runs the same CI workflow first and publishes only if every check passes.
 
