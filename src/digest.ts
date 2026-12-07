@@ -5,11 +5,9 @@ import type { AlarmEvent, Row, RuleSeries } from "./aws.ts";
 import type { Config } from "./config.ts";
 
 import { networkFromPrefix } from "./ip.ts";
-
+import { mapLimit } from "./limit.ts";
 import { localDate, type Period, previousDays } from "./period.ts";
-
 import { buildQueries, type Queries } from "./queries.ts";
-
 import type { DaySummary, Report, SourceSummary } from "./report.ts";
 
 function count(row: Row | undefined, key: string): number {
@@ -69,10 +67,14 @@ function summarizeSources(rows: Row[], asn: AsnDatabase | undefined): SourceSumm
   });
 }
 
+// Logs Insights allows a limited number of concurrent queries per account, shared with other users.
+const QUERY_CONCURRENCY = 3;
+
 async function runAll(queries: Queries, period: Period, sources: Sources): Promise<Record<keyof Queries, Row[]>> {
-  const entries = await Promise.all(
-    Object.entries(queries).map(async ([name, queryString]) => [name, await sources.query(queryString, period)]),
-  );
+  const entries = await mapLimit(Object.entries(queries), QUERY_CONCURRENCY, async ([name, queryString]) => [
+    name,
+    await sources.query(queryString, period),
+  ]);
   return Object.fromEntries(entries) as Record<keyof Queries, Row[]>;
 }
 

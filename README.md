@@ -14,7 +14,15 @@ This repository holds only the code. Which log groups to read, where to post, an
 - Optionally, AWS WAF blocked requests per day and per rule, and the state changes of chosen CloudWatch alarms.
 - A Logs Insights query to look up the addresses behind a network when you need to block one.
 
-Visitor-controlled text (paths, user agents, referers) is written inside code spans so that it cannot add links, mentions or formatting to the issue.
+Visitor-controlled text (paths, user agents, referers) is written inside code spans so that it cannot add links, mentions or formatting to the issue, and each cell is cut at 200 characters.
+
+## Failures and retries
+
+- Logs Insights queries run three at a time. AWS SDK calls retry throttling and server errors. A query that is still running when the time budget (the Lambda's remaining time minus one minute) runs out is stopped.
+- Requests to GitHub and the IP-to-ASN download time out. Creating the issue retries server errors and rate limits.
+- Before creating an issue, the function looks for a recent issue with the same title and returns it instead, so a retried invocation does not post the digest twice.
+- If the digest cannot be built, the function opens an issue titled `<DIGEST_TITLE>: failed for <period>` with the error (12-digit AWS account IDs are masked) and then fails, so the invocation still shows up as an error.
+- If the IP-to-ASN table cannot be downloaded, the digest is posted without AS and country and says so.
 
 ## Log format
 
@@ -62,13 +70,15 @@ Each release (created by the Release workflow) attaches a single bundled file, `
 - Runtime: `nodejs24.x`, handler `index.handler`
 - Memory: 1024 MB (the IP-to-ASN table is parsed in memory), timeout: 5 minutes
 - Outbound internet access to the `ASN_DATABASE_URL` host and `api.github.com`
+- A GitHub token that can read and write issues in `GITHUB_REPOSITORY` (a fine-grained token with Issues: read and write)
+- For a scheduled (asynchronous) invocation, set the maximum retry attempts to 0 or 1. A failure is already reported as an issue, and a retry within minutes rarely succeeds where the first run did not
 
 Permissions the function needs:
 
 | action | resource |
 | --- | --- |
 | `logs:StartQuery` | the log groups |
-| `logs:GetQueryResults` | `*` |
+| `logs:GetQueryResults`, `logs:StopQuery` | `*` |
 | `cloudwatch:ListMetrics`, `cloudwatch:GetMetricData` | `*` (only with `WAF_WEB_ACL_NAME`) |
 | `cloudwatch:DescribeAlarmHistory` | the alarms (only with `ALARM_NAMES`) |
 | `ssm:GetParameter` | the token parameter |

@@ -11,7 +11,15 @@ const EMPTY = /is empty/u;
 const start = new Date("2026-11-30T00:00:00Z");
 const end = new Date("2026-12-07T00:00:00Z");
 const query = { logGroupNames: ["/g"], queryString: "q", start, end };
-const options = { wait: () => Promise.resolve(), pollMilliseconds: 1, maxPolls: 3 };
+const options = { wait: () => Promise.resolve(), pollMilliseconds: 1, timeLeft: () => 1000 };
+
+function countdown(polls: number): () => number {
+  let left = polls + 1;
+  return () => {
+    left -= 1;
+    return left;
+  };
+}
 
 describe("runInsightsQuery", () => {
   it("polls until the query completes", async () => {
@@ -60,8 +68,23 @@ describe("runInsightsQuery", () => {
     const slow = fakeSender({
       StartQueryCommand: [{ queryId: "q" }],
       GetQueryResultsCommand: () => ({ status: "Running" }),
+      StopQueryCommand: () => ({ success: true }),
     });
-    await assert.rejects(runInsightsQuery(slow, query, options), DID_NOT_FINISH);
+    await assert.rejects(runInsightsQuery(slow, query, { ...options, timeLeft: countdown(3) }), DID_NOT_FINISH);
+    assert.deepEqual(
+      slow.sent.map((item) => item.name),
+      ["StartQueryCommand", "GetQueryResultsCommand", "GetQueryResultsCommand", "StopQueryCommand"],
+    );
+  });
+
+  it("still reports the timeout when stopping the query fails", async () => {
+    const logs = fakeSender({
+      StartQueryCommand: [{ queryId: "q" }],
+      StopQueryCommand: () => {
+        throw new Error("denied");
+      },
+    });
+    await assert.rejects(runInsightsQuery(logs, query, { ...options, timeLeft: () => 0 }), DID_NOT_FINISH);
   });
 });
 
