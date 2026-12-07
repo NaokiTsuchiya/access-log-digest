@@ -17,7 +17,7 @@
     "test:snapshots": "node --test 'src/**/*.snapshot.test.ts'",
     "snapshot": "UPDATE_SNAPSHOTS=1 npm run test:snapshots",
     "build": "esbuild src/handler.ts --bundle --platform=node --target=node24 --format=esm --external:@aws-sdk/* --legal-comments=none --outfile=dist/index.mjs",
-    "smoke": "node --input-type=module --eval \"const module = await import('./dist/index.mjs'); if (typeof module.handler !== 'function') { throw new Error('dist/index.mjs does not export handler'); }\""
+    "e2e": "node --test 'e2e/**/*.test.ts'"
   },
   "devDependencies": {
     "@aws-sdk/client-cloudwatch": "3.1179.0",

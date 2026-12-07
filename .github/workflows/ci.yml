@@ -59,7 +59,7 @@ jobs:
       - run: npm run test:snapshots
 
   build:
-    name: Build
+    name: Build and E2E
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -70,7 +70,7 @@ jobs:
           persist-credentials: false
       - uses: $/.github/actions/setup
       - run: npm run build
-      - run: npm run smoke
+      - run: npm run e2e
 
   workflows:
     name: Workflows

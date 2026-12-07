@@ -135,7 +135,7 @@ npm run test:properties  # fast-check properties in *.property.test.ts, not coun
 npm run test:snapshots  # compare with src/snapshots/, not counted for coverage
 npm run snapshot  # rewrite src/snapshots/ after an intended change to the issue or the queries; review the diff
 npm run build   # dist/index.mjs
-npm run smoke   # dist/index.mjs loads and exports handler
+npm run e2e     # runs dist/index.mjs end to end against fake AWS and GitHub services on localhost
 ```
 
 Run the Release workflow on `main` with a version such as `v0.2.0` to tag and publish a release. It runs the same CI workflow first and publishes only if every check passes.
