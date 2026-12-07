@@ -47,7 +47,9 @@ All settings are environment variables.
 | --- | --- | --- | --- |
 | `LOG_GROUP_NAMES` | yes | | comma-separated log groups to query |
 | `GITHUB_REPOSITORY` | yes | | `owner/name` of the repository to open the issue in |
-| `GITHUB_TOKEN_PARAMETER` | yes | | name of an SSM SecureString parameter holding a GitHub token that can create issues there |
+| `GITHUB_APP_ID` | one of the two ways | | ID of a GitHub App installed on `GITHUB_REPOSITORY` with Issues: read and write |
+| `GITHUB_APP_PRIVATE_KEY_PARAMETER` | with `GITHUB_APP_ID` | | name of an SSM SecureString parameter holding that app's private key (PEM) |
+| `GITHUB_TOKEN_PARAMETER` | one of the two ways | | name of an SSM SecureString parameter holding a GitHub token that can read and write issues there |
 | `GITHUB_LABELS` | no | | comma-separated labels for the issue (they must exist) |
 | `DIGEST_TITLE` | no | `Access log digest` | issue title prefix |
 | `PERIOD_DAYS` | no | `7` | number of complete days before today to cover |
@@ -70,7 +72,9 @@ Each release (created by the Release workflow) attaches a single bundled file, `
 - Runtime: `nodejs24.x`, handler `index.handler`
 - Memory: 1024 MB (the IP-to-ASN table is parsed in memory), timeout: 5 minutes
 - Outbound internet access to the `ASN_DATABASE_URL` host and `api.github.com`
-- A GitHub token that can read and write issues in `GITHUB_REPOSITORY` (a fine-grained token with Issues: read and write)
+- Access to issues in `GITHUB_REPOSITORY`, in one of two ways:
+  - **GitHub App (recommended)**: create an app with only the repository permission Issues: read and write, install it on the repository, and store its private key in SSM. Each run asks for a token that lasts an hour and can only touch issues in that repository, and nothing expires in between
+  - **Token**: a fine-grained personal access token with Issues: read and write. When it expires, the digest stops and cannot report the failure either
 - For a scheduled (asynchronous) invocation, set the maximum retry attempts to 0 or 1. A failure is already reported as an issue, and a retry within minutes rarely succeeds where the first run did not
 
 Permissions the function needs:
@@ -81,7 +85,7 @@ Permissions the function needs:
 | `logs:GetQueryResults`, `logs:StopQuery` | `*` |
 | `cloudwatch:ListMetrics`, `cloudwatch:GetMetricData` | `*` (only with `WAF_WEB_ACL_NAME`) |
 | `cloudwatch:DescribeAlarmHistory` | the alarms (only with `ALARM_NAMES`) |
-| `ssm:GetParameter` | the token parameter |
+| `ssm:GetParameter` | the private key or token parameter |
 
 A Terraform sketch that pins a release and checks its hash:
 
