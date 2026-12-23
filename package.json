@@ -21,15 +21,15 @@
     "test:mutation": "stryker run && node scripts/mutation.ts check"
   },
   "devDependencies": {
-    "@aws-sdk/client-cloudwatch": "3.1189.0",
-    "@aws-sdk/client-cloudwatch-logs": "3.1189.0",
-    "@aws-sdk/client-ssm": "3.1189.0",
+    "@aws-sdk/client-cloudwatch": "3.1194.0",
+    "@aws-sdk/client-cloudwatch-logs": "3.1194.0",
+    "@aws-sdk/client-ssm": "3.1194.0",
     "@biomejs/biome": "2.6.11",
-    "@stryker-mutator/core": "10.1.1",
-    "@stryker-mutator/tap-runner": "10.1.1",
+    "@stryker-mutator/core": "10.2.0",
+    "@stryker-mutator/tap-runner": "10.2.0",
     "@types/node": "26.6.12",
     "esbuild": "0.28.2",
     "fast-check": "5.0.1",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   }
 }
