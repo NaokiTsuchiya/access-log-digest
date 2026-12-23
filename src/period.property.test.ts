@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { localDate, previousDays } from "./period.ts";
 
 // Zones with daylight saving time, offsets that are not whole hours, and both sides of the date line.
@@ -23,8 +23,8 @@ const now = fc.date({
 });
 
 describe("previousDays properties", () => {
-  it("covers the requested number of whole local days that end where today starts", () => {
-    fc.assert(
+  it("covers the requested number of whole local days that end where today starts", async () => {
+    await fc.assert(
       fc.property(now, fc.integer({ min: 1, max: 31 }), timeZone, (date, days, zone) => {
         const period = previousDays(date, days, zone);
         assert.equal(period.days.length, days);

@@ -151,8 +151,8 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          install_args: jactionlint shellcheck
-      - run: jactionlint --profile pedantic --strict-exit --shellcheck=shellcheck
+          install_args: github:jdx/arbitre shellcheck
+      - run: arbitre --profile pedantic --strict-exit --shellcheck=shellcheck
 
   check:
     name: Check

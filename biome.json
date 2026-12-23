@@ -78,6 +78,16 @@
           }
         }
       }
+    },
+    {
+      "includes": ["**/*.property.test.ts"],
+      "linter": {
+        "rules": {
+          "performance": {
+            "noNamespaceImport": "off"
+          }
+        }
+      }
     }
   ]
 }

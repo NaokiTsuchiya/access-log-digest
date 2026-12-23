@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { mapLimit } from "./limit.ts";
 
 async function yieldTimes(count: number): Promise<void> {
@@ -13,7 +13,7 @@ async function yieldTimes(count: number): Promise<void> {
 describe("mapLimit properties", () => {
   it("keeps the order of the items and never runs more than the limit at once", async () => {
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.array(fc.integer({ min: 0, max: 5 }), { maxLength: 30 }),
         fc.integer({ min: 1, max: 8 }),
         async (delays, limit) => {

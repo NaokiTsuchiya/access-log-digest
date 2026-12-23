@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { cell } from "./report.ts";
 
 const LINE_BREAK = /[\r\n]/u;
@@ -19,16 +19,16 @@ const visitorText = fc.string({
 });
 
 describe("cell properties", () => {
-  it("writes text with nothing but spaces as a dash", () => {
-    fc.assert(
+  it("writes text with nothing but spaces as a dash", async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: fc.constantFrom(" ", "\t", "\n"), maxLength: 10 }), (text) => {
         assert.equal(cell(text), "-");
       }),
     );
   });
 
-  it("writes any text as one code span on one line that cannot end the cell", () => {
-    fc.assert(
+  it("writes any text as one code span on one line that cannot end the cell", async () => {
+    await fc.assert(
       fc.property(visitorText, (text) => {
         fc.pre(text.trim() !== "");
         const written = cell(text);
@@ -41,8 +41,8 @@ describe("cell properties", () => {
     );
   });
 
-  it("cuts long text at 200 characters and marks the cut", () => {
-    fc.assert(
+  it("cuts long text at 200 characters and marks the cut", async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: fc.constantFrom("a", "b", "c"), minLength: 1, maxLength: 400 }), (text) => {
         assert.equal(cell(text), `\`${text.length > 200 ? `${text.slice(0, 200)}…` : text}\``);
       }),
