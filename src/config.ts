@@ -109,7 +109,6 @@ export interface Config {
 }
 
 export type GitHubAuth =
-  | { kind: "token"; parameter: string }
-  | { kind: "app"; appId: string; privateKeyParameter: string };
+  { kind: "token"; parameter: string } | { kind: "app"; appId: string; privateKeyParameter: string };
 
 export { DEFAULT_ASN_DATABASE_URL, DEFAULT_SCAN_PATTERN, loadConfig };

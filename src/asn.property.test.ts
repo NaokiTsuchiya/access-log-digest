@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { parseAsnDatabase } from "./asn.ts";
 
 const IPV4_SIZE = 2 ** 32;
@@ -28,8 +28,8 @@ const table = fc
   );
 
 describe("parseAsnDatabase properties", () => {
-  it("finds the same AS as a search through every range", () => {
-    fc.assert(
+  it("finds the same AS as a search through every range", async () => {
+    await fc.assert(
       fc.property(table, fc.array(fc.integer({ min: 0, max: IPV4_SIZE - 1 }), { maxLength: 10 }), (rows, values) => {
         const tsv = rows.map((row) => `${ipv4(row.start)}\t${ipv4(row.end)}\t${row.asn}\tJP\tAS${row.asn}`).join("\n");
         const addresses = values.map((value) => ({ family: 4 as const, value: BigInt(value) }));
