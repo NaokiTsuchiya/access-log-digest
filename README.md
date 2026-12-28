@@ -141,6 +141,8 @@ npm run test:mutation  # Stryker: mutates src/ and runs the tests that cover eac
 
 The mutation test uses every test in `src/` (examples, properties and snapshots), because a bug that any of them catches is caught. Each file has a floor in `mutation-baseline.json`, a little below its score so that the random property tests don't flip it; `node scripts/mutation.ts check` fails when a file is below its floor or has none. On a pull request, CI mutates only the source files that changed, or whose tests changed (`scripts/lib/mutation.ts`), and everything when the setup, the snapshots or the shared test helpers change. Pushes to `main` and releases mutate everything. The report is printed and written to `reports/mutation/`. It changes the files in `src/` while it runs (`inPlace`, because Stryker cannot rewrite `tsconfig.json` with TypeScript 7) and puts them back at the end, so don't edit them meanwhile.
 
+The properties are listed in [`src/snapshots/properties.md`](src/snapshots/properties.md), so that they can be reviewed without reading the tests. The list is made from the test names: `npm run test:snapshots` fails when a property was added, renamed or removed without it, and `npm run snapshot` rewrites it.
+
 On a pull request from this repository, CI posts the coverage of `npm test` as a comment (`scripts/coverage-comment.ts`) and updates the same comment on each push, also when the coverage check fails. Pull requests from forks get no comment, because their token cannot write.
 
 Run the Release workflow on `main` with a version such as `v0.2.0` to tag and publish a release. It runs the same CI workflow first and publishes only if every check passes.
